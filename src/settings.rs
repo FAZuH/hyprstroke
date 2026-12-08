@@ -70,14 +70,33 @@ const SIM_ZOOM_MAX: f32 = 2.5;
 const SIM_ZOOM_STEP: f32 = 0.1;
 
 const SYSTEMCTL: &str = "/usr/bin/systemctl";
-const BGRUN: &str = "/home/fazuh/.cargo/bin/bgrun";
-const CLIENT_BINARY: &str = "/home/fazuh/.local/bin/hyprstroke";
+
+/// User-local tool paths, resolved at runtime so the build is not tied to one
+/// home directory. Each lookup can be overridden for non-standard installs.
+fn user_bin(relative: &str, override_var: &str) -> String {
+    if let Ok(path) = std::env::var(override_var) {
+        return path;
+    }
+    dirs::home_dir()
+        .unwrap_or_default()
+        .join(relative)
+        .display()
+        .to_string()
+}
+
+fn bgrun_binary() -> String {
+    user_bin(".cargo/bin/bgrun", "HYPRSTROKE_BGRUN")
+}
+
+fn client_binary() -> String {
+    user_bin(".local/bin/hyprstroke", "HYPRSTROKE_CLIENT_BIN")
+}
+
 const ROOT_STATUS_ARGS: &[&str] = &["is-active", "hyprstroked"];
 const CLIENT_STATUS_ARGS: &[&str] = &["--user", "is-active", "bgrun-hyprstroke.service"];
 const START_ARGS: &[&str] = &["--user", "start", "bgrun-hyprstroke.service"];
 const STOP_ARGS: &[&str] = &["--user", "stop", "bgrun-hyprstroke.service"];
 const RESTART_ARGS: &[&str] = &["--user", "restart", "bgrun-hyprstroke.service"];
-const RE_ADD_ARGS: &[&str] = &["add", "hyprstroke", "-r", "--", CLIENT_BINARY];
 
 const TOP_BOTTOM: &[&str] = &["Top", "Bottom"];
 const LEFT_CENTER_RIGHT: &[&str] = &["Left", "Center", "Right"];
@@ -1227,7 +1246,10 @@ pub fn client_action(s: &mut Settings, action: ClientAction) {
     let (program, args) = client_action_spec(action);
     let result = run_action(program, args);
     let result = if action == ClientAction::Start && result.is_err() {
-        run_action(BGRUN, RE_ADD_ARGS).map(|_| "overlay re-added".to_owned())
+        let client = client_binary();
+        let bgrun = bgrun_binary();
+        run_action(&bgrun, &["add", "hyprstroke", "-r", "--", client.as_str()])
+            .map(|_| "overlay re-added".to_owned())
     } else {
         result
     };
@@ -5637,9 +5659,13 @@ mod tests {
                 "{action:?} has a shell-like arg"
             );
         }
-        let (program, args) = (BGRUN, RE_ADD_ARGS);
+        let client = client_binary();
+        let (program, args) = (
+            bgrun_binary(),
+            ["add", "hyprstroke", "-r", "--", client.as_str()],
+        );
         assert!(program.starts_with('/'));
-        assert!(args.contains(&CLIENT_BINARY));
+        assert!(args.contains(&client.as_str()));
         assert!(SYSTEMCTL.starts_with('/'));
         assert!(ROOT_STATUS_ARGS.contains(&"hyprstroked"));
     }
@@ -8793,7 +8819,7 @@ mod tests {
         let (x, y) = rt
             .find("simulation-window-bubbles")
             .expect("sim bubbles row missing");
-        // Scroll-up arrives as positive dy on this host, and must zoom in.
+        // Wheel-up arrives as positive dy, so it must zoom in.
         let mut wheel = rune::WheelEvent::default();
         wheel.x = x;
         wheel.y = y;
