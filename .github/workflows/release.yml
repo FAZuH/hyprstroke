@@ -1,0 +1,24 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - release
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    uses: ./.github/workflows/_release.yml
+    with:
+      binary-name: hyprstroke
+      platforms: linux
+      build-binaries: true
+      publish-crates: false
+    secrets: inherit
