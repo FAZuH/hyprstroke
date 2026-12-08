@@ -16,6 +16,24 @@
 
 Requires Rust, a Wayland compositor, and Hyprland for the workspace and cursor features.
 
+Build both binaries and run the installer:
+
+```sh
+cargo build --release
+./target/release/hyprstroke install
+```
+
+The installer copies the client to `$XDG_BIN_HOME`, or to `~/.local/bin` when that variable is not set. It writes a desktop entry for the settings window and an icon under `$XDG_DATA_HOME`. It writes `config.toml` to `$XDG_CONFIG_HOME/hyprstroke/` if the file does not exist.
+
+It also installs `hyprstroked` to `/usr/local/bin` and the systemd unit to `/etc/systemd/system`. It creates the `hyprstroke` system group, adds your user to it, and asks for sudo once. It records what it placed in `$XDG_DATA_HOME/hyprstroke/install.toml`.
+
+After the first install, log out and back in so your session joins the `hyprstroke` group. To skip the logout, run `newgrp hyprstroke`.
+
+`hyprstroke uninstall` is an alias for `hyprstroke install --uninstall`. Uninstall disables the service and keeps the config file and the group. `hyprstroke install --help` lists all options, including `--dry-run` and `--no-service`.
+
+<details>
+<summary>Manual install</summary>
+
 Build and install both binaries:
 
 ```sh
@@ -35,6 +53,8 @@ sudo systemctl enable --now hyprstroked.service
 ```
 
 Log out and back in after the group change. See [Architecture](docs/dev/architecture.md) for what the unit sets up.
+
+</details>
 
 ## Usage
 
