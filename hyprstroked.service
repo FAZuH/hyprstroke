@@ -1,0 +1,15 @@
+[Unit]
+Description=hyprstroke root key capture daemon
+
+[Service]
+Type=simple
+User=root
+Group=fazuh
+RuntimeDirectory=hyprstroke
+RuntimeDirectoryMode=2750
+ExecStart=/home/fazuh/.local/bin/hyprstroked
+Restart=on-failure
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

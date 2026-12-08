@@ -1,0 +1,83 @@
+# Copy to ~/.config/hyprstroke/config.toml
+# Every key is optional; omitted keys keep the defaults below.
+
+anchor = "bottom_center"    # top_left | top_center | top_right | bottom_left | bottom_center | bottom_right
+# min_bubble_width = 120.0  # omit to use the font-size floor (font_size * 2.2)
+opacity = 1.0               # bubble fill opacity, 0.0 to 1.0
+key_orientation = "horizontal"  # horizontal | vertical
+opacity_mode = "static"     # static | by_length | by_time | both
+                            # by_length: newest key brightest, oldest dimmest
+opacity_min = 0.25          # fade floor, clamped to 0..=opacity
+opacity_falloff = 1.0       # exponent on the fade factors; 1.0 is linear
+# opacity_fade_ms = 800     # omit to use key_lifetime_ms
+# width = 480.0             # omit to derive the surface width from the effective key capacity
+# height = 64.0             # omit to derive the surface height from font_size
+max_keys = 8                # maximum visible bubbles; oldest whole combos are dropped first
+key_lifetime_ms = 1200
+font_size = 20.0
+font_weight = 600.0
+font_family = "sans"        # sans | mono
+padding = 10.0
+gap = 6.0                   # set `spacing` instead to alias this field
+radius = 8.0
+text_align = "center"       # left | center | right, inside each bubble
+show_modifiers = true
+color_modifiers = false     # paint modifier keys with the modifier colors
+
+# Key labels and combos
+descriptive_key_names = false  # false shows glyphs ('.' ','), true shows word names ('Dot' 'Comma')
+# In chord labels, show the symbol Shift types instead of the Shift+name form.
+# true: Shift+1 -> '!', Shift+4 -> '$', Shift+KeyA -> 'A'. Default false.
+translate_shifted_keys = false
+# Chord labels only: lowercase letters with no Shift held ('a' vs 'A', 'Shift+A').
+# Combines with translate_shifted_keys ('Shift+1' -> '!'). Requires combine_chords = true.
+lowercase_unshifted_letters = false
+combine_chords = false      # overlapping keys merge into one bubble joined with +
+combine_require_modifier = false  # only merge a chord that begins with a modifier
+# A held key must be held this long (ms) before the next key joins it in a chord.
+# A shorter gap leaves the held key as its own bubble. Default 150.
+chord_hold_ms = 150
+# Consecutive identical keys or chords share one bubble with an xN suffix (e.g. A x4).
+# Repeats do not restart the bubble's lifetime. Off keeps one bubble per press.
+deduplicate_repeated_bubbles = false
+dedupe_between_bubbles = true     # allow chord dedup to match across a separation boundary
+dedupe_letters = false            # include letter keys in chord dedup
+combo_order = "right"      # right | left, where new characters go in a combo
+
+# Combo triggers. Each enabled trigger ends a combo and starts the next one.
+# All off (the default) keeps one bubble per key. They can all be active at once.
+# Legacy alias `separation` is still read: none | time | count | space | enter. It maps to
+# separate_by_time, separate_by_max_keys, separate_by_space and separate_by_enter respectively.
+# An explicit separation_* field wins for its toggle; the alias fills only unset toggles.
+# separation = "space"             # compact alias: fills every toggle left unset
+separate_by_max_keys = false      # end a combo every separation_size keys
+separate_by_space = false         # Space ends a combo and shows a visible ␣ marker
+separate_by_time = false          # end a combo after separation_gap_ms of idle time
+separate_by_enter = false         # Enter ends a combo and shows a visible ↵ marker
+separation_gap_ms = 250           # idle gap for separate_by_time, in milliseconds
+separation_size = 4               # keys per combo for separate_by_max_keys
+separator = " "                # text joining the keys inside one combo
+                               # a whole combo expires together, not one character at a time
+
+# Detached simulation preview in the settings window (does not affect the overlay).
+# When true, a config change restarts the preview's keystroke stream from the beginning.
+simulation_reset_on_update = false
+
+# Workspace visibility (read via `hyprctl activeworkspace -j`; no dispatch)
+workspace_mode = "all"          # all | follow_current | specific
+# workspace_id = 11             # used only by "specific"; negative ids are allowed
+
+# Motion and cursor anchoring
+motion = "anchored"            # anchored | free_float
+free_float_velocity = 280.0    # points per second
+free_float_direction = "up"    # up | down | left | right (a top anchor flips up to down)
+anchor_source = "screen"       # screen | cursor
+cursor_anchor_corner = "bottom_right"  # top_left | top_right | bottom_left | bottom_right
+
+[colors]
+background = "#161616ff"        # parsed but not painted: the overlay root stays transparent
+foreground = "#fafafaff"
+key_background = "#2e2e2eff"
+key_foreground = "#fafafaff"
+modifier_background = "#3a3a3aff"
+modifier_foreground = "#a2bcffff"
