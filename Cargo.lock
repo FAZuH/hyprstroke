@@ -920,6 +920,7 @@ name = "hyprstroke"
 version = "0.1.0"
 dependencies = [
  "dirs",
+ "libc",
  "postcard",
  "proptest",
  "rdev",

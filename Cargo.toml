@@ -23,6 +23,7 @@ rune-theme-opencode = { git = "https://github.com/anomalyco/rune", rev = "3d037b
 serde = { version = "1", features = ["derive"] }
 toml = "1"
 dirs = "6"
+libc = "0.2"
 thiserror = "2"
 
 rdev = { git = "https://github.com/rustdesk/rdev", rev = "b7e201bf80be7b9632207366f277d29fe732b9c1", default-features = false, features = ["wayland"] }

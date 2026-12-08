@@ -18,8 +18,7 @@ use workspace::ActiveWorkspace;
 const CONFIG_POLL: Duration = Duration::from_millis(250);
 const WORKSPACE_POLL: Duration = Duration::from_millis(100);
 
-const SHORT_HELP: &str =
-    "usage: hyprstroke [settings]\n  settings  open the settings UI\n  --help    show this help\n";
+const SHORT_HELP: &str = "usage: hyprstroke [settings|install]\n  settings  open the settings UI\n  install   install or remove the app (see `hyprstroke install --help`)\n  --help    show this help\n";
 
 const VALUE_FLAGS: &[&str] = &[
     "--snap-on-patch",
@@ -82,16 +81,56 @@ fn runs_settings(args: &[String]) -> bool {
 enum StartupAction {
     Help,
     Settings,
+    Install,
     Overlay,
 }
 
+fn install_requested(args: &[String]) -> bool {
+    matches!(
+        args.first().map(String::as_str),
+        Some("install" | "uninstall")
+    )
+}
+
 fn startup_action(args: &[String]) -> StartupAction {
-    if short_help_requested(args) {
+    if install_requested(args) {
+        StartupAction::Install
+    } else if short_help_requested(args) {
         StartupAction::Help
     } else if runs_settings(args) {
         StartupAction::Settings
     } else {
         StartupAction::Overlay
+    }
+}
+
+fn run_install(args: &[String]) -> i32 {
+    match hyprstroke::install::parse(args) {
+        Ok(None) => {
+            print!("{}", hyprstroke::install::HELP);
+            0
+        }
+        Ok(Some(invocation)) => {
+            let sources = match hyprstroke::install::Sources::discover(&invocation.options) {
+                Ok(sources) => sources,
+                Err(err) => {
+                    eprintln!("hyprstroke install: {err}");
+                    return 1;
+                }
+            };
+            let mut out = std::io::stdout();
+            match hyprstroke::install::execute(&invocation, &sources, &mut out) {
+                Ok(()) => 0,
+                Err(err) => {
+                    eprintln!("hyprstroke install: {err}");
+                    1
+                }
+            }
+        }
+        Err(err) => {
+            eprintln!("hyprstroke install: {err}");
+            1
+        }
     }
 }
 
@@ -335,6 +374,9 @@ fn main() {
     if action == StartupAction::Help {
         print!("{SHORT_HELP}");
         return;
+    }
+    if action == StartupAction::Install {
+        std::process::exit(run_install(&args));
     }
     if action == StartupAction::Settings {
         run_settings();
@@ -613,8 +655,26 @@ mod tests {
         assert!(!runs_settings(&args(&["--help"])));
         assert_eq!(
             SHORT_HELP,
-            "usage: hyprstroke [settings]\n  settings  open the settings UI\n  --help    show this help\n"
+            "usage: hyprstroke [settings|install]\n  settings  open the settings UI\n  install   install or remove the app (see `hyprstroke install --help`)\n  --help    show this help\n"
         );
+    }
+
+    #[test]
+    fn install_subcommands_take_precedence_over_help_and_settings() {
+        assert_eq!(
+            startup_action(&args(&["install", "--help"])),
+            StartupAction::Install
+        );
+        assert_eq!(
+            startup_action(&args(&["uninstall", "--dry-run"])),
+            StartupAction::Install
+        );
+        assert_eq!(
+            startup_action(&args(&["install", "settings"])),
+            StartupAction::Install
+        );
+        assert!(!install_requested(&args(&["--install"])));
+        assert!(!install_requested(&args(&["--script", "install"])));
     }
 
     #[test]

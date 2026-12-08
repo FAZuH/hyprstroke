@@ -1,5 +1,6 @@
 pub mod config;
 pub mod cursor;
+pub mod install;
 pub mod key;
 pub mod presets;
 pub mod proto;
