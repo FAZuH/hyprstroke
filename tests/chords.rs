@@ -12,8 +12,10 @@ fn release(state: &mut State, code: &str) {
 }
 
 fn chord_state() -> State {
-    let mut config = Config::default();
-    config.combine_chords = true;
+    let config = Config {
+        combine_chords: true,
+        ..Default::default()
+    };
     State::new(config)
 }
 
@@ -34,9 +36,11 @@ fn overlapping_shift_and_s_produce_one_chord_bubble() {
 #[test]
 fn chord_hold_ms_controls_when_a_held_key_joins_the_next() {
     let labels_at = |hold_ms: u64| {
-        let mut config = Config::default();
-        config.combine_chords = true;
-        config.chord_hold_ms = hold_ms;
+        let config = Config {
+            combine_chords: true,
+            chord_hold_ms: hold_ms,
+            ..Default::default()
+        };
         let mut state = State::new(config);
         state.set_elapsed(0.0);
         press(&mut state, "ShiftLeft");
@@ -139,9 +143,11 @@ fn auto_repeat_of_a_held_key_does_not_add_another_bubble() {
 
 #[test]
 fn descriptive_names_use_word_labels_in_a_chord() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.descriptive_key_names = true;
+    let config = Config {
+        combine_chords: true,
+        descriptive_key_names: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
 
@@ -190,10 +196,12 @@ fn an_expired_anchor_is_replaced_by_a_fresh_chord_bubble() {
 }
 
 fn fast_typing_state(combine_chords: bool) -> State {
-    let mut config = Config::default();
-    config.combine_chords = combine_chords;
-    config.separate_by_space = true;
-    config.key_lifetime_ms = 1200;
+    let config = Config {
+        combine_chords,
+        separate_by_space: true,
+        key_lifetime_ms: 1200,
+        ..Default::default()
+    };
     State::new(config)
 }
 
@@ -547,9 +555,11 @@ fn completed_chords_expire_on_their_own_timers() {
 
 #[test]
 fn dedup_still_counts_two_identical_consecutive_chords_as_x2() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.deduplicate_repeated_bubbles = true;
+    let config = Config {
+        combine_chords: true,
+        deduplicate_repeated_bubbles: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "ShiftLeft");
@@ -569,9 +579,11 @@ fn dedup_still_counts_two_identical_consecutive_chords_as_x2() {
 
 #[test]
 fn translate_shifted_keys_shows_the_typed_symbol() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.translate_shifted_keys = true;
+    let config = Config {
+        combine_chords: true,
+        translate_shifted_keys: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "ShiftLeft");
@@ -582,9 +594,11 @@ fn translate_shifted_keys_shows_the_typed_symbol() {
 
 #[test]
 fn translate_shifted_keys_shows_uppercase_letter() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.translate_shifted_keys = true;
+    let config = Config {
+        combine_chords: true,
+        translate_shifted_keys: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "ShiftLeft");
@@ -595,9 +609,11 @@ fn translate_shifted_keys_shows_uppercase_letter() {
 
 #[test]
 fn translate_shifted_keys_off_keeps_the_legacy_chord_label() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.translate_shifted_keys = false;
+    let config = Config {
+        combine_chords: true,
+        translate_shifted_keys: false,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "ShiftLeft");
@@ -608,9 +624,11 @@ fn translate_shifted_keys_off_keeps_the_legacy_chord_label() {
 
 #[test]
 fn lowercase_unshifted_letters_lowers_a_letter_without_shift() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.lowercase_unshifted_letters = true;
+    let config = Config {
+        combine_chords: true,
+        lowercase_unshifted_letters: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "KeyA");
@@ -619,11 +637,13 @@ fn lowercase_unshifted_letters_lowers_a_letter_without_shift() {
 
 #[test]
 fn lowercase_applies_when_chords_require_a_modifier() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.combine_require_modifier = true;
-    config.lowercase_unshifted_letters = true;
-    config.translate_shifted_keys = true;
+    let config = Config {
+        combine_chords: true,
+        combine_require_modifier: true,
+        lowercase_unshifted_letters: true,
+        translate_shifted_keys: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "KeyA");
@@ -632,11 +652,13 @@ fn lowercase_applies_when_chords_require_a_modifier() {
 
 #[test]
 fn lowercase_with_required_modifier_keeps_shifted_letter_uppercase() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.combine_require_modifier = true;
-    config.lowercase_unshifted_letters = true;
-    config.translate_shifted_keys = true;
+    let config = Config {
+        combine_chords: true,
+        combine_require_modifier: true,
+        lowercase_unshifted_letters: true,
+        translate_shifted_keys: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "ShiftLeft");
@@ -647,9 +669,11 @@ fn lowercase_with_required_modifier_keeps_shifted_letter_uppercase() {
 
 #[test]
 fn lowercase_unshifted_letters_keeps_uppercase_when_shift_is_held() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.lowercase_unshifted_letters = true;
+    let config = Config {
+        combine_chords: true,
+        lowercase_unshifted_letters: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "ShiftLeft");
@@ -660,10 +684,12 @@ fn lowercase_unshifted_letters_keeps_uppercase_when_shift_is_held() {
 
 #[test]
 fn lowercase_and_translate_together_still_show_shifted_symbol() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.lowercase_unshifted_letters = true;
-    config.translate_shifted_keys = true;
+    let config = Config {
+        combine_chords: true,
+        lowercase_unshifted_letters: true,
+        translate_shifted_keys: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "ShiftLeft");
@@ -674,10 +700,12 @@ fn lowercase_and_translate_together_still_show_shifted_symbol() {
 
 #[test]
 fn lowercase_and_translate_together_show_uppercase_letter_under_shift() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.lowercase_unshifted_letters = true;
-    config.translate_shifted_keys = true;
+    let config = Config {
+        combine_chords: true,
+        lowercase_unshifted_letters: true,
+        translate_shifted_keys: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "ShiftLeft");
@@ -696,9 +724,11 @@ fn lowercase_unshifted_letters_defaults_to_uppercase() {
 
 #[test]
 fn lowercase_unshifted_letters_applies_to_non_chord_bubbles() {
-    let mut config = Config::default();
-    config.combine_chords = false;
-    config.lowercase_unshifted_letters = true;
+    let config = Config {
+        combine_chords: false,
+        lowercase_unshifted_letters: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     press(&mut state, "KeyA");
     assert_eq!(state.labels(), "a", "per-key bubbles honor lowercase too");
@@ -706,9 +736,11 @@ fn lowercase_unshifted_letters_applies_to_non_chord_bubbles() {
 
 #[test]
 fn translate_shifted_keys_fast_tap_shows_symbol() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.translate_shifted_keys = true;
+    let config = Config {
+        combine_chords: true,
+        translate_shifted_keys: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "ShiftLeft");
@@ -721,10 +753,12 @@ fn translate_shifted_keys_fast_tap_shows_symbol() {
 
 #[test]
 fn translate_shifted_keys_fast_tap_shows_uppercase_letter() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.translate_shifted_keys = true;
-    config.lowercase_unshifted_letters = true;
+    let config = Config {
+        combine_chords: true,
+        translate_shifted_keys: true,
+        lowercase_unshifted_letters: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "ShiftLeft");
@@ -737,9 +771,11 @@ fn translate_shifted_keys_fast_tap_shows_uppercase_letter() {
 
 #[test]
 fn translate_shifted_keys_off_fast_tap_keeps_shift_component() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.translate_shifted_keys = false;
+    let config = Config {
+        combine_chords: true,
+        translate_shifted_keys: false,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "ShiftLeft");
@@ -756,10 +792,12 @@ fn translate_shifted_keys_off_fast_tap_keeps_shift_component() {
 
 #[test]
 fn lowercase_fast_tap_plain_letter_still_lowercases() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.lowercase_unshifted_letters = true;
-    config.translate_shifted_keys = false;
+    let config = Config {
+        combine_chords: true,
+        lowercase_unshifted_letters: true,
+        translate_shifted_keys: false,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "KeyA");
@@ -769,9 +807,11 @@ fn lowercase_fast_tap_plain_letter_still_lowercases() {
 
 #[test]
 fn translate_shifted_keys_fast_tap_keeps_each_translated_key() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.translate_shifted_keys = true;
+    let config = Config {
+        combine_chords: true,
+        translate_shifted_keys: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "ShiftLeft");
@@ -790,10 +830,12 @@ fn translate_shifted_keys_fast_tap_keeps_each_translated_key() {
 
 #[test]
 fn num_row_codes_translate_under_shift_on_fast_tap() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.translate_shifted_keys = true;
-    config.lowercase_unshifted_letters = true;
+    let config = Config {
+        combine_chords: true,
+        translate_shifted_keys: true,
+        lowercase_unshifted_letters: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "ShiftLeft");
@@ -806,10 +848,12 @@ fn num_row_codes_translate_under_shift_on_fast_tap() {
 
 #[test]
 fn num_row_codes_translate_under_shift_on_deliberate_hold() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.translate_shifted_keys = true;
-    config.lowercase_unshifted_letters = true;
+    let config = Config {
+        combine_chords: true,
+        translate_shifted_keys: true,
+        lowercase_unshifted_letters: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "ShiftLeft");
@@ -822,9 +866,11 @@ fn num_row_codes_translate_under_shift_on_deliberate_hold() {
 
 #[test]
 fn num_row_codes_keep_legacy_labels_without_translation() {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.translate_shifted_keys = false;
+    let config = Config {
+        combine_chords: true,
+        translate_shifted_keys: false,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_elapsed(0.0);
     press(&mut state, "ShiftLeft");

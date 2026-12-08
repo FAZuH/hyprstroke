@@ -1,15 +1,32 @@
 use std::sync::Once;
 
+use rune::Align;
+use rune::Cx;
+use rune::El;
+use rune::ScreenEdge;
+use rune::col;
 use rune::color;
-use rune::text::{TextSystem, advance};
+use rune::el;
+use rune::row;
+use rune::text;
+use rune::text::TextSystem;
+use rune::text::advance;
 use rune::tok::TextStyle;
-use rune::{Align, Cx, El, ScreenEdge, col, el, row, text};
 
-use crate::config::{
-    Anchor, AnchorSource, ComboOrder, Config, CursorCorner, FloatDirection, FontFamily,
-    KeyOrientation, Motion, OpacityMode, TextAlign,
-};
-use crate::key::{KeyKind, is_enter_label, is_space_label};
+use crate::config::Anchor;
+use crate::config::AnchorSource;
+use crate::config::ComboOrder;
+use crate::config::Config;
+use crate::config::CursorCorner;
+use crate::config::FloatDirection;
+use crate::config::FontFamily;
+use crate::config::KeyOrientation;
+use crate::config::Motion;
+use crate::config::OpacityMode;
+use crate::config::TextAlign;
+use crate::key::KeyKind;
+use crate::key::is_enter_label;
+use crate::key::is_space_label;
 use crate::state::State;
 
 /// Maps the config's anchor onto Rune's edge placement with fixed margins:
@@ -423,8 +440,10 @@ mod tests {
     use super::*;
 
     fn geom(anchor: Anchor) -> (ScreenEdge, f32, Align, f32) {
-        let mut cfg = Config::default();
-        cfg.anchor = anchor;
+        let cfg = Config {
+            anchor,
+            ..Default::default()
+        };
         geometry(&cfg)
     }
 
@@ -471,8 +490,10 @@ mod tests {
             Anchor::BottomCenter,
             Anchor::BottomRight,
         ] {
-            let mut cfg = Config::default();
-            cfg.anchor = anchor;
+            let cfg = Config {
+                anchor,
+                ..Default::default()
+            };
             let r = surface_rect(&cfg, screen, surface);
             assert!(r[0] >= 0.0 && r[1] >= 0.0, "{anchor:?} -> {r:?}");
             assert!(
@@ -483,14 +504,15 @@ mod tests {
     }
 
     fn alpha_config(opacity: OpacityMode) -> Config {
-        let mut cfg = Config::default();
-        cfg.opacity = 1.0;
-        cfg.opacity_min = 0.25;
-        cfg.opacity_falloff = 1.0;
-        cfg.opacity_mode = opacity;
-        cfg.key_lifetime_ms = 1000;
-        cfg.opacity_fade_ms = None;
-        cfg
+        Config {
+            opacity: 1.0,
+            opacity_min: 0.25,
+            opacity_falloff: 1.0,
+            opacity_mode: opacity,
+            key_lifetime_ms: 1000,
+            opacity_fade_ms: None,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -578,18 +600,22 @@ mod tests {
 
     #[test]
     fn min_bubble_width_clamps_short_labels() {
-        let mut cfg = Config::default();
-        cfg.min_bubble_width = Some(200.0);
+        let cfg = Config {
+            min_bubble_width: Some(200.0),
+            ..Default::default()
+        };
         assert_eq!(label_width(&cfg, "A"), 200.0);
         assert!(label_width(&cfg, "WWWWWWWWWWWWWWWWWWWW") > 200.0);
     }
 
     fn combined_label(separator: &str, codes: &[&str]) -> String {
-        let mut cfg = Config::default();
-        cfg.show_modifiers = true;
-        cfg.separate_by_max_keys = true;
-        cfg.separation_size = 8;
-        cfg.separator = separator.to_owned();
+        let cfg = Config {
+            show_modifiers: true,
+            separate_by_max_keys: true,
+            separation_size: 8,
+            separator: separator.to_owned(),
+            ..Default::default()
+        };
         let mut state = State::new(cfg);
         for code in codes {
             state.feed(crate::key::from_code(code));
@@ -628,12 +654,14 @@ mod tests {
         space_hide: bool,
         enter_hide: bool,
     ) -> (String, Vec<String>) {
-        let mut cfg = Config::default();
-        cfg.show_modifiers = true;
-        cfg.separate_by_space = space;
-        cfg.separate_by_enter = enter;
-        cfg.space_hide_marker = space_hide;
-        cfg.enter_hide_marker = enter_hide;
+        let cfg = Config {
+            show_modifiers: true,
+            separate_by_space: space,
+            separate_by_enter: enter,
+            space_hide_marker: space_hide,
+            enter_hide_marker: enter_hide,
+            ..Default::default()
+        };
         let mut state = State::new(cfg);
         for code in codes {
             state.feed(crate::key::from_code(code));

@@ -1,11 +1,14 @@
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
+use hyprstroke::proto::Event;
+use hyprstroke::proto::OWNER_UID;
+use hyprstroke::proto::SOCKET_PATH;
+use hyprstroke::proto::{self};
 use tokio::io::AsyncWriteExt;
-use tokio::net::{UnixListener, UnixStream};
+use tokio::net::UnixListener;
+use tokio::net::UnixStream;
 use tokio::sync::broadcast;
-
-use hyprstroke::proto::{self, Event, OWNER_UID, SOCKET_PATH};
 
 const QUEUE_CAPACITY: usize = 256;
 

@@ -1,4 +1,5 @@
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+use serde::Serialize;
 use thiserror::Error;
 
 pub const SOCKET_PATH: &str = "/run/hyprstroke/hyprstroke.sock";

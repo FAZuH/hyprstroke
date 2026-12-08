@@ -4,10 +4,12 @@ use hyprstroke::proto::Event;
 use hyprstroke::state::State;
 
 fn dedup_state(combine_chords: bool) -> State {
-    let mut config = Config::default();
-    config.deduplicate_repeated_bubbles = true;
-    config.combine_chords = combine_chords;
-    config.dedupe_letters = true;
+    let config = Config {
+        deduplicate_repeated_bubbles: true,
+        combine_chords,
+        dedupe_letters: true,
+        ..Default::default()
+    };
     State::new(config)
 }
 

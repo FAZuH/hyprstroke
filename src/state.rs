@@ -1,7 +1,12 @@
 use std::time::Instant;
 
 use crate::config::Config;
-use crate::key::{Key, KeyKind, is_enter_label, is_shift_code, is_space_label, shifted_glyph};
+use crate::key::Key;
+use crate::key::KeyKind;
+use crate::key::is_enter_label;
+use crate::key::is_shift_code;
+use crate::key::is_space_label;
+use crate::key::shifted_glyph;
 use crate::proto::Event;
 
 fn is_single_letter(label: &str) -> bool {
@@ -97,15 +102,13 @@ impl State {
         let base_label = key.label.clone();
         if self.config.deduplicate_repeated_bubbles
             && (self.config.dedupe_letters || !is_single_letter(&base_label))
+            && let Some(last) = self.keys.last_mut()
+            && last.base_label == base_label
         {
-            if let Some(last) = self.keys.last_mut() {
-                if last.base_label == base_label {
-                    let count = last.repeat_count + 1;
-                    last.repeat_count = count;
-                    last.key.label = ShownKey::counted_label(&last.base_label, count);
-                    return;
-                }
-            }
+            let count = last.repeat_count + 1;
+            last.repeat_count = count;
+            last.key.label = ShownKey::counted_label(&last.base_label, count);
+            return;
         }
         let at = self.elapsed();
         let id = self.next_id;
@@ -544,14 +547,17 @@ pub fn demo_state() -> State {
 
 #[cfg(test)]
 mod tests {
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
+    use std::time::Instant;
 
     use super::*;
 
     #[test]
     fn keeps_only_max_keys() {
-        let mut config = Config::default();
-        config.max_keys = 2;
+        let config = Config {
+            max_keys: 2,
+            ..Default::default()
+        };
         let mut state = State::new(config);
         state.feed(Key::character("a"));
         state.feed(Key::character("b"));
@@ -709,19 +715,23 @@ mod tests {
     }
 
     fn combo_state(max_keys: bool, space: bool, by_time: bool) -> State {
-        let mut config = Config::default();
-        config.separate_by_max_keys = max_keys;
-        config.separate_by_space = space;
-        config.separate_by_time = by_time;
-        config.separation_size = 2;
-        config.separation_gap_ms = 250;
-        config.key_lifetime_ms = 1200;
+        let config = Config {
+            separate_by_max_keys: max_keys,
+            separate_by_space: space,
+            separate_by_time: by_time,
+            separation_size: 2,
+            separation_gap_ms: 250,
+            key_lifetime_ms: 1200,
+            ..Default::default()
+        };
         State::new(config)
     }
 
     fn enter_state() -> State {
-        let mut config = Config::default();
-        config.separate_by_enter = true;
+        let config = Config {
+            separate_by_enter: true,
+            ..Default::default()
+        };
         State::new(config)
     }
 
@@ -766,10 +776,12 @@ mod tests {
 
     #[test]
     fn enter_trigger_off_keeps_enter_keys_in_one_combo() {
-        let mut config = Config::default();
-        config.separate_by_max_keys = true;
-        config.separation_size = 4;
-        config.separate_by_enter = false;
+        let config = Config {
+            separate_by_max_keys: true,
+            separation_size: 4,
+            separate_by_enter: false,
+            ..Default::default()
+        };
         let mut state = State::new(config);
         state.feed(Key::character("a"));
         state.feed(crate::key::from_code("KEY_ENTER"));

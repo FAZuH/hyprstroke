@@ -1,15 +1,26 @@
-use hyprstroke::config::{
-    Anchor, AnchorSource, ComboOrder, Config, CursorCorner, FloatDirection, KeyOrientation, Motion,
-    OpacityMode, TextAlign,
-};
+use hyprstroke::config::Anchor;
+use hyprstroke::config::AnchorSource;
+use hyprstroke::config::ComboOrder;
+use hyprstroke::config::Config;
+use hyprstroke::config::CursorCorner;
+use hyprstroke::config::FloatDirection;
+use hyprstroke::config::KeyOrientation;
+use hyprstroke::config::Motion;
+use hyprstroke::config::OpacityMode;
+use hyprstroke::config::TextAlign;
 use hyprstroke::key::from_code;
 use hyprstroke::sizing;
 use hyprstroke::state::State;
-use hyprstroke::view::{
-    bubble_alpha, bubble_key, cluster_origin, combo_label, float_position, label_width,
-    shown_separations, view,
-};
-use rune::{Env, Runtime};
+use hyprstroke::view::bubble_alpha;
+use hyprstroke::view::bubble_key;
+use hyprstroke::view::cluster_origin;
+use hyprstroke::view::combo_label;
+use hyprstroke::view::float_position;
+use hyprstroke::view::label_width;
+use hyprstroke::view::shown_separations;
+use hyprstroke::view::view;
+use rune::Env;
+use rune::Runtime;
 
 const CODES: &[&str] = &[
     "KEY_A",
@@ -23,9 +34,11 @@ const CODES: &[&str] = &[
 ];
 
 fn keys_rect(anchor: Anchor, count: usize) -> [f32; 4] {
-    let mut config = Config::default();
-    config.anchor = anchor;
-    config.max_keys = 8;
+    let config = Config {
+        anchor,
+        max_keys: 8,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     for code in CODES.iter().take(count) {
         state.feed(from_code(code));
@@ -65,13 +78,15 @@ fn keystroke_mode_renders_one_bubble_per_key() {
 }
 
 fn combo_state(max_keys: bool, space: bool, by_time: bool) -> State {
-    let mut config = Config::default();
-    config.separate_by_max_keys = max_keys;
-    config.separate_by_space = space;
-    config.separate_by_time = by_time;
-    config.separation_size = 2;
-    config.separation_gap_ms = 250;
-    config.anchor = Anchor::BottomLeft;
+    let config = Config {
+        separate_by_max_keys: max_keys,
+        separate_by_space: space,
+        separate_by_time: by_time,
+        separation_size: 2,
+        separation_gap_ms: 250,
+        anchor: Anchor::BottomLeft,
+        ..Default::default()
+    };
     State::new(config)
 }
 
@@ -176,8 +191,10 @@ fn visible_marker_adds_to_the_measured_bubble_width() {
 
 #[test]
 fn enter_closed_bubble_ends_with_a_visible_marker() {
-    let mut config = Config::default();
-    config.separate_by_enter = true;
+    let config = Config {
+        separate_by_enter: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     for code in ["KEY_A", "KEY_B", "Return"] {
         state.feed(from_code(code));
@@ -192,9 +209,11 @@ fn enter_closed_bubble_ends_with_a_visible_marker() {
 
 #[test]
 fn left_enter_closed_combo_keeps_the_marker_last() {
-    let mut config = Config::default();
-    config.separate_by_enter = true;
-    config.combo_order = ComboOrder::Left;
+    let config = Config {
+        separate_by_enter: true,
+        combo_order: ComboOrder::Left,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     for code in ["KEY_A", "KEY_B", "Return"] {
         state.feed(from_code(code));
@@ -236,10 +255,12 @@ fn no_separator_elements_are_ever_emitted() {
 
 #[test]
 fn combo_label_omits_hidden_modifiers_without_moving_boundaries() {
-    let mut config = Config::default();
-    config.show_modifiers = false;
-    config.separate_by_max_keys = true;
-    config.separation_size = 2;
+    let config = Config {
+        show_modifiers: false,
+        separate_by_max_keys: true,
+        separation_size: 2,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     for code in ["ControlLeft", "KEY_A", "KEY_B", "KEY_C"] {
         state.feed(from_code(code));
@@ -258,9 +279,11 @@ fn combo_label_omits_hidden_modifiers_without_moving_boundaries() {
 
 #[test]
 fn space_triggered_combo_keeps_visible_marker_with_hidden_modifier() {
-    let mut config = Config::default();
-    config.show_modifiers = false;
-    config.separate_by_space = true;
+    let config = Config {
+        show_modifiers: false,
+        separate_by_space: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     for code in ["ControlLeft", "KEY_H", "KEY_I", "Space"] {
         state.feed(from_code(code));
@@ -276,10 +299,12 @@ fn space_triggered_combo_keeps_visible_marker_with_hidden_modifier() {
 
 #[test]
 fn combo_label_keeps_visible_modifiers_when_show_modifiers_is_on() {
-    let mut config = Config::default();
-    config.show_modifiers = true;
-    config.separate_by_max_keys = true;
-    config.separation_size = 4;
+    let config = Config {
+        show_modifiers: true,
+        separate_by_max_keys: true,
+        separation_size: 4,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     for code in ["ControlLeft", "KEY_A"] {
         state.feed(from_code(code));
@@ -334,9 +359,11 @@ fn right_anchor_holds_right_edge_as_bubbles_grow() {
 #[test]
 fn vertical_layout_swaps_axis() {
     fn layout(orientation: KeyOrientation) -> ([f32; 4], [f32; 4], [f32; 4]) {
-        let mut config = Config::default();
-        config.key_orientation = orientation;
-        config.max_keys = 8;
+        let config = Config {
+            key_orientation: orientation,
+            max_keys: 8,
+            ..Default::default()
+        };
         let mut state = State::new(config);
         state.set_surface((2400.0, 1400.0));
         for code in CODES {
@@ -384,9 +411,11 @@ const WIDE_CODES: &[&str] = &[
 ];
 
 fn wide_state(orientation: KeyOrientation, anchor: Anchor) -> State {
-    let mut config = Config::default();
-    config.key_orientation = orientation;
-    config.anchor = anchor;
+    let config = Config {
+        key_orientation: orientation,
+        anchor,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_surface((2400.0, 1400.0));
     for code in WIDE_CODES {
@@ -439,9 +468,11 @@ fn eight_wide_modifiers_fit_vertically_at_right_anchor() {
 #[test]
 fn eight_single_chars_still_fit_at_derived_size() {
     for orientation in [KeyOrientation::Horizontal, KeyOrientation::Vertical] {
-        let mut config = Config::default();
-        config.key_orientation = orientation;
-        config.anchor = Anchor::BottomRight;
+        let config = Config {
+            key_orientation: orientation,
+            anchor: Anchor::BottomRight,
+            ..Default::default()
+        };
         let mut state = State::new(config);
         for code in [
             "KEY_A", "KEY_B", "KEY_C", "KEY_D", "KEY_E", "KEY_F", "KEY_G", "KEY_H",
@@ -460,11 +491,13 @@ fn bubbles_fit_at_font_and_padding_extremes() {
     for font_size in [10.0, 20.0, 40.0] {
         for padding in [0.0, 10.0, 24.0, 32.0] {
             for orientation in [KeyOrientation::Horizontal, KeyOrientation::Vertical] {
-                let mut config = Config::default();
-                config.font_size = font_size;
-                config.padding = padding;
-                config.key_orientation = orientation;
-                config.anchor = Anchor::BottomRight;
+                let config = Config {
+                    font_size,
+                    padding,
+                    key_orientation: orientation,
+                    anchor: Anchor::BottomRight,
+                    ..Default::default()
+                };
 
                 let mut state = State::new(config);
                 state.set_surface((4400.0, 2600.0));
@@ -514,9 +547,11 @@ fn overlay_size_for_is_independent_of_label_content() {
 const LOGICAL_SCREEN: (f32, f32) = (1536.0, 960.0);
 
 fn capacity_state(orientation: KeyOrientation) -> (State, Config) {
-    let mut config = Config::default();
-    config.key_orientation = orientation;
-    config.max_keys = 8;
+    let config = Config {
+        key_orientation: orientation,
+        max_keys: 8,
+        ..Default::default()
+    };
     let mut state = State::new(config.clone());
     state.set_surface(LOGICAL_SCREEN);
     (state, config)
@@ -591,8 +626,10 @@ fn effective_capacity_is_independent_of_label_length() {
 
 #[test]
 fn geometry_uses_fixed_margins_and_no_inset() {
-    let mut cfg = Config::default();
-    cfg.anchor = Anchor::TopLeft;
+    let mut cfg = Config {
+        anchor: Anchor::TopLeft,
+        ..Default::default()
+    };
     let (_, top_margin, _, top_inset) = hyprstroke::view::geometry(&cfg);
     assert_eq!((top_margin, top_inset), (0.0, 0.0));
 
@@ -613,11 +650,13 @@ fn default_surface_still_yields_a_finite_capacity() {
 
 #[test]
 fn long_combo_labels_are_not_truncated_and_grow_the_bubble() {
-    let mut config = Config::default();
-    config.separate_by_max_keys = true;
-    config.separation_size = 30;
-    config.max_keys = 30;
-    config.separator = "".to_owned();
+    let config = Config {
+        separate_by_max_keys: true,
+        separation_size: 30,
+        max_keys: 30,
+        separator: "".to_owned(),
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_surface((6400.0, 1400.0));
     for _ in 0..25 {
@@ -641,8 +680,10 @@ fn long_combo_labels_are_not_truncated_and_grow_the_bubble() {
 
 #[test]
 fn overlay_size_for_grows_with_max_keys() {
-    let mut config = Config::default();
-    config.max_keys = 4;
+    let mut config = Config {
+        max_keys: 4,
+        ..Default::default()
+    };
     let small = sizing::overlay_size_for(&State::new(config.clone()), &config);
     config.max_keys = 16;
     let large = sizing::overlay_size_for(&State::new(config.clone()), &config);
@@ -654,13 +695,15 @@ fn overlay_size_for_grows_with_max_keys() {
 
 #[test]
 fn min_bubble_width_is_folded_into_surface_sizing() {
-    let mut cfg = Config::default();
-    cfg.key_orientation = KeyOrientation::Horizontal;
-    cfg.max_keys = 8;
-    cfg.min_bubble_width = None;
+    let mut cfg = Config {
+        key_orientation: KeyOrientation::Horizontal,
+        max_keys: 8,
+        min_bubble_width: None,
+        ..Default::default()
+    };
     let base_ref = cfg.worst_case_bubble_width();
     let base_cap = sizing::effective_capacity(State::new(cfg.clone()).surface, &cfg);
-    let base_surface = sizing::overlay_size_for(&State::new(cfg.clone()), &cfg);
+    let _base_surface = sizing::overlay_size_for(&State::new(cfg.clone()), &cfg);
 
     cfg.min_bubble_width = Some(400.0);
     let wide_ref = cfg.worst_case_bubble_width();
@@ -688,9 +731,11 @@ fn min_bubble_width_is_folded_into_surface_sizing() {
 
 #[test]
 fn overlay_size_for_honours_config_overrides() {
-    let mut config = Config::default();
-    config.width = Some(500.0);
-    config.height = Some(50.0);
+    let config = Config {
+        width: Some(500.0),
+        height: Some(50.0),
+        ..Default::default()
+    };
     let state = State::new(config.clone());
     assert_eq!(sizing::overlay_size_for(&state, &config), (500.0, 50.0));
 }
@@ -802,11 +847,13 @@ fn no_separation_keeps_each_key_in_its_own_bubble() {
 }
 
 fn float_state(direction: FloatDirection, anchor: Anchor, elapsed: f64) -> State {
-    let mut config = Config::default();
-    config.motion = Motion::FreeFloat;
-    config.free_float_direction = direction;
-    config.free_float_velocity = 120.0;
-    config.anchor = anchor;
+    let config = Config {
+        motion: Motion::FreeFloat,
+        free_float_direction: direction,
+        free_float_velocity: 120.0,
+        anchor,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_surface((800.0, 600.0));
     state.set_elapsed(0.0);
@@ -850,10 +897,10 @@ fn topmost_bubble(rt: &Runtime<State>, keys: &[String], x: f32, y: f32) -> Optio
         .iter()
         .position(|element| element.path == picked.path())?;
     loop {
-        if let Some(key) = info[idx].key.as_deref() {
-            if keys.iter().any(|candidate| candidate == key) {
-                return Some(key.to_owned());
-            }
+        if let Some(key) = info[idx].key.as_deref()
+            && keys.iter().any(|candidate| candidate == key)
+        {
+            return Some(key.to_owned());
         }
         idx = info[idx].parent?;
     }
@@ -892,10 +939,12 @@ fn cursor_corners_anchor_the_rendered_cluster_to_the_cursor() {
         (CursorCorner::BottomLeft, false, true),
         (CursorCorner::BottomRight, true, true),
     ] {
-        let mut config = Config::default();
-        config.anchor_source = AnchorSource::Cursor;
-        config.cursor_anchor_corner = corner;
-        config.max_keys = 4;
+        let config = Config {
+            anchor_source: AnchorSource::Cursor,
+            cursor_anchor_corner: corner,
+            max_keys: 4,
+            ..Default::default()
+        };
         let mut state = State::new(config);
         state.set_surface((800.0, 600.0));
         state.set_cursor(Some(cursor));
@@ -932,12 +981,14 @@ fn cursor_corners_ignore_hidden_modifiers_when_anchoring() {
         (CursorCorner::BottomLeft, false, true),
         (CursorCorner::BottomRight, true, true),
     ] {
-        let mut config = Config::default();
-        config.anchor_source = AnchorSource::Cursor;
-        config.cursor_anchor_corner = corner;
-        config.show_modifiers = false;
-        config.key_orientation = KeyOrientation::Vertical;
-        config.max_keys = 4;
+        let config = Config {
+            anchor_source: AnchorSource::Cursor,
+            cursor_anchor_corner: corner,
+            show_modifiers: false,
+            key_orientation: KeyOrientation::Vertical,
+            max_keys: 4,
+            ..Default::default()
+        };
         let mut state = State::new(config);
         state.set_surface((800.0, 600.0));
         state.set_cursor(Some(cursor));
@@ -964,9 +1015,11 @@ fn cursor_corners_ignore_hidden_modifiers_when_anchoring() {
 
 #[test]
 fn cursor_without_ipc_falls_back_to_screen_center() {
-    let mut config = Config::default();
-    config.anchor_source = AnchorSource::Cursor;
-    config.cursor_anchor_corner = CursorCorner::TopLeft;
+    let config = Config {
+        anchor_source: AnchorSource::Cursor,
+        cursor_anchor_corner: CursorCorner::TopLeft,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_surface((800.0, 600.0));
     assert_eq!(cluster_origin(&state).0, 400.0);
@@ -986,11 +1039,13 @@ fn float_position_depends_on_spawn_time() {
 
 #[test]
 fn free_float_renders_one_bubble_per_combo_with_no_separators() {
-    let mut config = Config::default();
-    config.motion = Motion::FreeFloat;
-    config.separate_by_max_keys = true;
-    config.separation_size = 2;
-    config.anchor = Anchor::BottomCenter;
+    let config = Config {
+        motion: Motion::FreeFloat,
+        separate_by_max_keys: true,
+        separation_size: 2,
+        anchor: Anchor::BottomCenter,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_surface((1200.0, 900.0));
     state.set_elapsed(0.0);
@@ -1021,10 +1076,12 @@ fn free_float_renders_one_bubble_per_combo_with_no_separators() {
 
 #[test]
 fn free_float_space_combo_keeps_its_visible_marker() {
-    let mut config = Config::default();
-    config.motion = Motion::FreeFloat;
-    config.separate_by_space = true;
-    config.anchor = Anchor::BottomCenter;
+    let config = Config {
+        motion: Motion::FreeFloat,
+        separate_by_space: true,
+        anchor: Anchor::BottomCenter,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_surface((800.0, 600.0));
     state.set_elapsed(0.0);
@@ -1042,8 +1099,10 @@ fn free_float_space_combo_keeps_its_visible_marker() {
 
 #[test]
 fn newest_bubble_is_brightest_by_length() {
-    let mut cfg = Config::default();
-    cfg.opacity_mode = OpacityMode::ByLength;
+    let cfg = Config {
+        opacity_mode: OpacityMode::ByLength,
+        ..Default::default()
+    };
     let oldest = bubble_alpha(&cfg, 3, 0, 0.0);
     let middle = bubble_alpha(&cfg, 3, 1, 0.0);
     let newest = bubble_alpha(&cfg, 3, 2, 0.0);
@@ -1067,8 +1126,10 @@ fn bubble_width_tracks_its_own_label() {
 
 #[test]
 fn min_bubble_width_widens_a_short_bubble() {
-    let mut config = Config::default();
-    config.min_bubble_width = Some(200.0);
+    let config = Config {
+        min_bubble_width: Some(200.0),
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.feed(from_code("KEY_A"));
     let (rt, keys) = render(state);
@@ -1100,10 +1161,12 @@ fn a_bubble_width_does_not_depend_on_its_neighbours() {
 }
 
 fn combo_bubble_width(codes: &[&str]) -> f32 {
-    let mut config = Config::default();
-    config.separate_by_max_keys = true;
-    config.separation_size = 8;
-    config.separator = "".to_owned();
+    let config = Config {
+        separate_by_max_keys: true,
+        separation_size: 8,
+        separator: "".to_owned(),
+        ..Default::default()
+    };
     let mut state = State::new(config);
     for code in codes {
         state.feed(from_code(code));
@@ -1130,7 +1193,8 @@ fn default_float_velocity_is_280() {
 
 #[test]
 fn new_settings_controls_replace_the_removed_ones() {
-    use hyprstroke::settings::{self, Settings};
+    use hyprstroke::settings::Settings;
+    use hyprstroke::settings::{self};
 
     for (pane, present, absent) in [
         (settings::Pane::Appearance, "text-align", "bubble-width"),
@@ -1156,8 +1220,10 @@ fn new_settings_controls_replace_the_removed_ones() {
 
 #[test]
 fn a_surviving_bubble_keeps_its_key_when_the_oldest_is_dropped() {
-    let mut config = Config::default();
-    config.max_keys = 3;
+    let config = Config {
+        max_keys: 3,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_surface((800.0, 600.0));
     for code in ["KEY_A", "KEY_B", "KEY_C"] {
@@ -1188,12 +1254,14 @@ fn a_surviving_bubble_keeps_its_key_when_the_oldest_is_dropped() {
 }
 
 fn count_separated_float_state() -> State {
-    let mut config = Config::default();
-    config.separate_by_max_keys = true;
-    config.separation_size = 3;
-    config.motion = Motion::FreeFloat;
-    config.anchor = Anchor::BottomLeft;
-    config.free_float_velocity = 0.0;
+    let config = Config {
+        separate_by_max_keys: true,
+        separation_size: 3,
+        motion: Motion::FreeFloat,
+        anchor: Anchor::BottomLeft,
+        free_float_velocity: 0.0,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_surface((1600.0, 900.0));
     for (code, at) in [
@@ -1266,8 +1334,10 @@ fn free_float_surviving_combo_rect_survives_another_combo_expiry() {
 
 #[test]
 fn feed_keeps_only_screen_capacity_bubbles() {
-    let mut config = Config::default();
-    config.max_keys = 8;
+    let config = Config {
+        max_keys: 8,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_surface((1536.0, 900.0));
     for code in [
@@ -1290,15 +1360,17 @@ fn feed_keeps_only_screen_capacity_bubbles() {
 
 #[test]
 fn full_screen_overlay_viewport_covers_long_combo() {
-    let mut config = Config::default();
-    config.motion = Motion::FreeFloat;
-    config.anchor_source = AnchorSource::Cursor;
-    config.key_orientation = KeyOrientation::Vertical;
-    config.text_align = TextAlign::Right;
-    config.separate_by_max_keys = true;
-    config.separation_size = 30;
-    config.max_keys = 30;
-    config.separator = "".to_owned();
+    let config = Config {
+        motion: Motion::FreeFloat,
+        anchor_source: AnchorSource::Cursor,
+        key_orientation: KeyOrientation::Vertical,
+        text_align: TextAlign::Right,
+        separate_by_max_keys: true,
+        separation_size: 30,
+        max_keys: 30,
+        separator: "".to_owned(),
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_surface((1920.0, 1080.0));
     for _ in 0..25 {
@@ -1316,12 +1388,14 @@ fn full_screen_overlay_viewport_covers_long_combo() {
 
 #[test]
 fn overlay_width_tracks_longest_label_non_fullscreen() {
-    let mut config = Config::default();
-    config.key_orientation = KeyOrientation::Vertical;
-    config.separate_by_max_keys = true;
-    config.separation_size = 30;
-    config.max_keys = 30;
-    config.separator = "".to_owned();
+    let config = Config {
+        key_orientation: KeyOrientation::Vertical,
+        separate_by_max_keys: true,
+        separation_size: 30,
+        max_keys: 30,
+        separator: "".to_owned(),
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.set_surface((1920.0, 1080.0));
     for _ in 0..25 {
@@ -1346,12 +1420,14 @@ fn growing_combo_bubble_width_lands_on_the_same_frame() {
     // The background must not spring behind a text label that grew in place.
     // Without El::instant_changes() on the bubble, the width animates over ~30
     // frames while the text shows the full label immediately.
-    let mut config = Config::default();
-    config.text_align = TextAlign::Right;
-    config.separate_by_max_keys = true;
-    config.separation_size = 40;
-    config.max_keys = 40;
-    config.separator = " ".to_owned();
+    let config = Config {
+        text_align: TextAlign::Right,
+        separate_by_max_keys: true,
+        separation_size: 40,
+        max_keys: 40,
+        separator: " ".to_owned(),
+        ..Default::default()
+    };
     let mut state = State::new(config);
     for code in ["ControlLeft", "ShiftLeft"] {
         state.feed(from_code(code));
@@ -1378,8 +1454,7 @@ fn growing_combo_bubble_width_lands_on_the_same_frame() {
     let text = rt
         .elements()
         .iter()
-        .find(|e| e.text.is_some())
-        .map(|e| e.text.clone().unwrap())
+        .find_map(|e| e.text.clone())
         .expect("bubble text");
     assert_eq!(text, "Ctrl Shift Ctrl Shift PrintScreen");
 
@@ -1395,7 +1470,9 @@ fn growing_combo_bubble_width_lands_on_the_same_frame() {
 
 #[test]
 fn combo_order_has_one_home_as_a_choice_dialog() {
-    use hyprstroke::settings::{self, SETTINGS_SIZE, Settings};
+    use hyprstroke::settings::SETTINGS_SIZE;
+    use hyprstroke::settings::Settings;
+    use hyprstroke::settings::{self};
 
     let mut s = Settings::from_config(Config::default());
     s.pane = settings::Pane::Behavior;
@@ -1425,7 +1502,9 @@ fn combo_order_has_one_home_as_a_choice_dialog() {
 
 #[test]
 fn boolean_settings_are_inline_switches() {
-    use hyprstroke::settings::{self, SETTINGS_SIZE, Settings};
+    use hyprstroke::settings::SETTINGS_SIZE;
+    use hyprstroke::settings::Settings;
+    use hyprstroke::settings::{self};
 
     let mut s = Settings::from_config(Config::default());
     s.pane = settings::Pane::Behavior;
@@ -1455,7 +1534,10 @@ fn boolean_settings_are_inline_switches() {
 
 #[test]
 fn numeric_dialog_shows_a_live_preview() {
-    use hyprstroke::settings::{self, DialogKind, MIN_SETTINGS_SIZE, Settings};
+    use hyprstroke::settings::DialogKind;
+    use hyprstroke::settings::MIN_SETTINGS_SIZE;
+    use hyprstroke::settings::Settings;
+    use hyprstroke::settings::{self};
 
     fn caption(rt: &Runtime<Settings>) -> String {
         rt.elements()
@@ -1488,8 +1570,12 @@ fn numeric_dialog_shows_a_live_preview() {
 
 #[test]
 fn moved_settings_have_exactly_one_search_result_each() {
-    use hyprstroke::settings::{self, SETTINGS_SIZE, Settings};
-    use rune::{Key, KeyEvent, Mods};
+    use hyprstroke::settings::SETTINGS_SIZE;
+    use hyprstroke::settings::Settings;
+    use hyprstroke::settings::{self};
+    use rune::Key;
+    use rune::KeyEvent;
+    use rune::Mods;
 
     fn result_count(query: &str) -> usize {
         let mut rt = Runtime::new(

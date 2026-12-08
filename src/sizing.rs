@@ -1,6 +1,10 @@
-use crate::config::{Config, KeyOrientation};
+use crate::config::Config;
+use crate::config::KeyOrientation;
 use crate::state::State;
-use crate::view::{combo_label, geometry, label_width, shown_separations};
+use crate::view::combo_label;
+use crate::view::geometry;
+use crate::view::label_width;
+use crate::view::shown_separations;
 
 /// Number of worst-case-width bubbles that fit on `screen`, never more than `max_keys`.
 /// Derived only from screen geometry and config, so it stays constant per keystroke.

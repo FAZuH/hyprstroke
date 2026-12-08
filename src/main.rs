@@ -1,18 +1,31 @@
 use std::os::unix::net::UnixStream;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
-use std::time::{Duration, SystemTime};
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::RwLock;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+use std::time::SystemTime;
 
 mod workspace;
 
-use hyprstroke::config::{Config, Motion, WorkspaceMode};
+use hyprstroke::config::Config;
+use hyprstroke::config::Motion;
+use hyprstroke::config::WorkspaceMode;
 use hyprstroke::cursor;
-use hyprstroke::proto::{self, Event};
-use hyprstroke::settings::{self, Settings};
+use hyprstroke::proto::Event;
+use hyprstroke::proto::{self};
+use hyprstroke::settings::Settings;
+use hyprstroke::settings::{self};
 use hyprstroke::sizing;
 use hyprstroke::state::State;
 use hyprstroke::view;
-use rune::{App, AppSpec, OverlayHandle, OverlayPlacement, OverlaySpec, Tx};
+use rune::App;
+use rune::AppSpec;
+use rune::OverlayHandle;
+use rune::OverlayPlacement;
+use rune::OverlaySpec;
+use rune::Tx;
 use workspace::ActiveWorkspace;
 
 const CONFIG_POLL: Duration = Duration::from_millis(250);
@@ -429,10 +442,12 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use hyprstroke::config::KeyOrientation;
     use hyprstroke::key::from_code;
-    use rune::{Env, Runtime};
+    use rune::Env;
+    use rune::Runtime;
+
+    use super::*;
 
     #[test]
     fn settings_spec_has_the_intended_minimum_size() {
@@ -454,8 +469,10 @@ mod tests {
     ];
 
     fn assert_keys_fit(orientation: KeyOrientation) {
-        let mut cfg = Config::default();
-        cfg.key_orientation = orientation;
+        let cfg = Config {
+            key_orientation: orientation,
+            ..Default::default()
+        };
         let mut state = State::new(cfg);
         for code in FIT_CODES {
             state.feed(from_code(code));
@@ -521,9 +538,11 @@ mod tests {
 
     #[test]
     fn full_screen_resize_never_shrinks_below_the_surface() {
-        let mut cfg = Config::default();
-        cfg.motion = Motion::FreeFloat;
-        cfg.key_orientation = KeyOrientation::Vertical;
+        let cfg = Config {
+            motion: Motion::FreeFloat,
+            key_orientation: KeyOrientation::Vertical,
+            ..Default::default()
+        };
         let mut state = State::new(cfg.clone());
         state.set_surface((1200.0, 900.0));
         let cache = Arc::new(Mutex::new(state.surface));
@@ -564,8 +583,10 @@ mod tests {
 
     #[test]
     fn overlay_size_grows_with_max_keys() {
-        let mut cfg = Config::default();
-        cfg.max_keys = 4;
+        let mut cfg = Config {
+            max_keys: 4,
+            ..Default::default()
+        };
         let small = sizing::overlay_size_for(&State::new(cfg.clone()), &cfg);
         cfg.max_keys = 16;
         let large = sizing::overlay_size_for(&State::new(cfg.clone()), &cfg);
@@ -574,9 +595,11 @@ mod tests {
 
     #[test]
     fn vertical_overlay_size_grows_height() {
-        let mut cfg = Config::default();
-        cfg.key_orientation = KeyOrientation::Vertical;
-        cfg.max_keys = 4;
+        let mut cfg = Config {
+            key_orientation: KeyOrientation::Vertical,
+            max_keys: 4,
+            ..Default::default()
+        };
         let small = sizing::overlay_size_for(&State::new(cfg.clone()), &cfg);
         cfg.max_keys = 16;
         let large = sizing::overlay_size_for(&State::new(cfg.clone()), &cfg);
@@ -588,9 +611,11 @@ mod tests {
 
     #[test]
     fn explicit_size_overrides_the_derived_size() {
-        let mut cfg = Config::default();
-        cfg.width = Some(500.0);
-        cfg.height = Some(50.0);
+        let cfg = Config {
+            width: Some(500.0),
+            height: Some(50.0),
+            ..Default::default()
+        };
         let state = State::new(cfg.clone());
         assert_eq!(sizing::overlay_size_for(&state, &cfg), (500.0, 50.0));
     }

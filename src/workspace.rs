@@ -49,7 +49,7 @@ pub fn should_show(
     match mode {
         WorkspaceMode::All => true,
         WorkspaceMode::FollowCurrent => Some(ws.id) == followed,
-        WorkspaceMode::Specific => id.map_or(true, |configured| configured == ws.id),
+        WorkspaceMode::Specific => id.is_none_or(|configured| configured == ws.id),
     }
 }
 

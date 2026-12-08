@@ -1,5 +1,6 @@
 use hyprstroke::config::Config;
-use hyprstroke::key::{Key, from_code};
+use hyprstroke::key::Key;
+use hyprstroke::key::from_code;
 use hyprstroke::state::State;
 use hyprstroke::view::combo_label;
 
@@ -10,11 +11,13 @@ fn feed_all(state: &mut State, labels: &[&str]) {
 }
 
 fn separated_state(separation_size: usize, max_keys: usize) -> State {
-    let mut config = Config::default();
-    config.separate_by_max_keys = true;
-    config.separation_size = separation_size;
-    config.max_keys = max_keys;
-    config.key_lifetime_ms = 1200;
+    let config = Config {
+        separate_by_max_keys: true,
+        separation_size,
+        max_keys,
+        key_lifetime_ms: 1200,
+        ..Default::default()
+    };
     State::new(config)
 }
 
@@ -170,8 +173,10 @@ fn bubble_cap_keeps_separated_keys_and_drops_oldest_whole_combo() {
 
 #[test]
 fn bubble_cap_without_separation_keeps_only_newest_keys() {
-    let mut config = Config::default();
-    config.max_keys = 3;
+    let config = Config {
+        max_keys: 3,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     feed_all(&mut state, &["a", "b", "c", "d", "e"]);
     assert_eq!(state.separations_len(), 3);
@@ -180,8 +185,10 @@ fn bubble_cap_without_separation_keeps_only_newest_keys() {
 
 #[test]
 fn enter_closed_separation_is_reported_and_ends_the_combo() {
-    let mut config = Config::default();
-    config.separate_by_enter = true;
+    let config = Config {
+        separate_by_enter: true,
+        ..Default::default()
+    };
     let mut state = State::new(config);
     state.feed(Key::character("a"));
     state.feed(from_code("KEY_ENTER"));

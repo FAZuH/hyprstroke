@@ -1,6 +1,8 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+use serde::Serialize;
 use thiserror::Error;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -86,16 +88,12 @@ pub enum CursorCorner {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum WorkspaceMode {
+    #[default]
     All,
     FollowCurrent,
     Specific,
-}
-
-impl Default for WorkspaceMode {
-    fn default() -> Self {
-        Self::All
-    }
 }
 
 pub const ANCHORS: [&str; 6] = [
@@ -561,8 +559,10 @@ mod tests {
         let config: Config = toml::from_str("").unwrap();
         assert!(!config.simulation_reset_on_update);
 
-        let mut config = Config::default();
-        config.simulation_reset_on_update = true;
+        let config = Config {
+            simulation_reset_on_update: true,
+            ..Default::default()
+        };
         let text = toml::to_string_pretty(&config).unwrap();
         let loaded: Config = toml::from_str(&text).unwrap();
         assert!(loaded.simulation_reset_on_update);
@@ -590,12 +590,14 @@ mod tests {
 
     #[test]
     fn opacity_config_round_trip() {
-        let mut config = Config::default();
-        config.key_orientation = KeyOrientation::Vertical;
-        config.opacity_mode = OpacityMode::Both;
-        config.opacity_min = 0.4;
-        config.opacity_falloff = 2.0;
-        config.opacity_fade_ms = Some(800);
+        let config = Config {
+            key_orientation: KeyOrientation::Vertical,
+            opacity_mode: OpacityMode::Both,
+            opacity_min: 0.4,
+            opacity_falloff: 2.0,
+            opacity_fade_ms: Some(800),
+            ..Default::default()
+        };
 
         let dir =
             std::env::temp_dir().join(format!("hyprstroke-opacity-test-{}", std::process::id()));
@@ -614,11 +616,13 @@ mod tests {
 
     #[test]
     fn saved_config_parses_back() {
-        let mut config = Config::default();
-        config.anchor = Anchor::TopRight;
-        config.min_bubble_width = Some(180.0);
-        config.opacity = 0.75;
-        config.width = Some(540.0);
+        let config = Config {
+            anchor: Anchor::TopRight,
+            min_bubble_width: Some(180.0),
+            opacity: 0.75,
+            width: Some(540.0),
+            ..Default::default()
+        };
 
         let dir =
             std::env::temp_dir().join(format!("hyprstroke-config-test-{}", std::process::id()));
@@ -681,21 +685,23 @@ mod tests {
 
     #[test]
     fn new_mode_fields_round_trip() {
-        let mut config = Config::default();
-        config.descriptive_key_names = true;
-        config.separate_by_max_keys = true;
-        config.separate_by_space = true;
-        config.separate_by_time = false;
-        config.separation_gap_ms = 500;
-        config.separation_size = 6;
-        config.separator = "·".to_owned();
-        config.text_align = TextAlign::Right;
-        config.combo_order = ComboOrder::Left;
-        config.motion = Motion::FreeFloat;
-        config.free_float_velocity = 200.0;
-        config.free_float_direction = FloatDirection::Left;
-        config.anchor_source = AnchorSource::Cursor;
-        config.cursor_anchor_corner = CursorCorner::TopLeft;
+        let config = Config {
+            descriptive_key_names: true,
+            separate_by_max_keys: true,
+            separate_by_space: true,
+            separate_by_time: false,
+            separation_gap_ms: 500,
+            separation_size: 6,
+            separator: "·".to_owned(),
+            text_align: TextAlign::Right,
+            combo_order: ComboOrder::Left,
+            motion: Motion::FreeFloat,
+            free_float_velocity: 200.0,
+            free_float_direction: FloatDirection::Left,
+            anchor_source: AnchorSource::Cursor,
+            cursor_anchor_corner: CursorCorner::TopLeft,
+            ..Default::default()
+        };
 
         let dir =
             std::env::temp_dir().join(format!("hyprstroke-modes-test-{}", std::process::id()));
@@ -791,9 +797,11 @@ mod tests {
 
     #[test]
     fn worst_case_width_is_a_config_only_upper_bound() {
-        let mut config = Config::default();
-        config.font_size = 20.0;
-        config.padding = 10.0;
+        let mut config = Config {
+            font_size: 20.0,
+            padding: 10.0,
+            ..Default::default()
+        };
         assert_eq!(config.worst_case_bubble_width(), 240.0);
         config.font_size = 40.0;
         assert_eq!(config.worst_case_bubble_width(), 460.0);
@@ -809,9 +817,11 @@ mod tests {
 
     #[test]
     fn effective_float_direction_flips_up_for_top_anchor() {
-        let mut config = Config::default();
-        config.free_float_direction = FloatDirection::Up;
-        config.anchor = Anchor::TopLeft;
+        let mut config = Config {
+            free_float_direction: FloatDirection::Up,
+            anchor: Anchor::TopLeft,
+            ..Default::default()
+        };
         assert_eq!(config.effective_float_direction(), FloatDirection::Down);
         config.anchor = Anchor::BottomLeft;
         assert_eq!(config.effective_float_direction(), FloatDirection::Up);
@@ -831,11 +841,13 @@ mod tests {
 
     #[test]
     fn new_slice_fields_round_trip() {
-        let mut config = Config::default();
-        config.min_bubble_width = Some(120.0);
-        config.separate_by_enter = true;
-        config.workspace_mode = WorkspaceMode::Specific;
-        config.workspace_id = Some(-7);
+        let config = Config {
+            min_bubble_width: Some(120.0),
+            separate_by_enter: true,
+            workspace_mode: WorkspaceMode::Specific,
+            workspace_id: Some(-7),
+            ..Default::default()
+        };
 
         let dir =
             std::env::temp_dir().join(format!("hyprstroke-slice-test-{}", std::process::id()));
@@ -901,9 +913,11 @@ mod tests {
         assert!(!config.space_hide_marker);
         assert!(!config.enter_hide_marker);
 
-        let mut config = Config::default();
-        config.space_hide_marker = true;
-        config.enter_hide_marker = true;
+        let config = Config {
+            space_hide_marker: true,
+            enter_hide_marker: true,
+            ..Default::default()
+        };
         let dir = std::env::temp_dir().join(format!("hyprstroke-marker-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("config.toml");
@@ -937,8 +951,10 @@ mod tests {
         let legacy: Config = toml::from_str("mode = \"keystroke\"\n").unwrap();
         assert_eq!(legacy.chord_hold_ms, 150);
 
-        let mut config = Config::default();
-        config.chord_hold_ms = 400;
+        let config = Config {
+            chord_hold_ms: 400,
+            ..Default::default()
+        };
         let dir =
             std::env::temp_dir().join(format!("hyprstroke-chord-hold-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

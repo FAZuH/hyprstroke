@@ -22,4 +22,4 @@ jobs:
     if: ${{ !github.event.pull_request.draft }}
     uses: ./.github/workflows/_pr-checks.yml
     with:
-      apt-deps: pkg-config libfontconfig1-dev libudev-dev libxkbcommon-dev
+      apt-deps: pkg-config libfontconfig1-dev libudev-dev libxkbcommon-dev libinput-dev

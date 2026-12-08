@@ -14,7 +14,8 @@ use std::io::Cursor;
 
 use hyprstroke::config::Config;
 use hyprstroke::key::from_code;
-use hyprstroke::proto::{self, Event};
+use hyprstroke::proto::Event;
+use hyprstroke::proto::{self};
 use hyprstroke::state::State;
 use proptest::prelude::*;
 
@@ -50,27 +51,27 @@ fn config_strategy() -> impl Strategy<Value = Config> {
         prop::sample::select(vec![1usize, 2, 8, 64]),  // max_keys
     )
         .prop_map(
-            |(combine, require_mod, translate, lowercase, descriptive, dedupe, hold, max)| {
-                let mut config = Config::default();
-                config.combine_chords = combine;
-                config.combine_require_modifier = require_mod;
-                config.translate_shifted_keys = translate;
-                config.lowercase_unshifted_letters = lowercase;
-                config.descriptive_key_names = descriptive;
-                config.deduplicate_repeated_bubbles = dedupe;
-                config.chord_hold_ms = hold;
-                config.max_keys = max;
-                config
+            |(combine, require_mod, translate, lowercase, descriptive, dedupe, hold, max)| Config {
+                combine_chords: combine,
+                combine_require_modifier: require_mod,
+                translate_shifted_keys: translate,
+                lowercase_unshifted_letters: lowercase,
+                descriptive_key_names: descriptive,
+                deduplicate_repeated_bubbles: dedupe,
+                chord_hold_ms: hold,
+                max_keys: max,
+                ..Default::default()
             },
         )
 }
 
 /// Config for the label properties: every option that rewrites labels is off.
 fn plain_chord_config() -> Config {
-    let mut config = Config::default();
-    config.combine_chords = true;
-    config.chord_hold_ms = 0;
-    config
+    Config {
+        combine_chords: true,
+        chord_hold_ms: 0,
+        ..Default::default()
+    }
 }
 
 fn press(code: &str) -> Event {

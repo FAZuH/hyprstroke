@@ -1,21 +1,50 @@
 use std::collections::HashMap;
 use std::path::Path;
 use std::process::Command;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::Duration;
+use std::time::Instant;
+use std::time::SystemTime;
 
-use rune::{
-    Align, AppSpec, Color, Cursor, Cx, Drag, El, Icon, Phase, ScrollSpec, TextEdit, TextStyle, Tx,
-    WindowSpec, col, el, icon, row, text,
-};
-use rune_kit::{
-    Button, ButtonVariant, ControlSize, Kit, Select, SelectAppearance, Switch, TextInput,
-};
+use rune::Align;
+use rune::AppSpec;
+use rune::Color;
+use rune::Cursor;
+use rune::Cx;
+use rune::Drag;
+use rune::El;
+use rune::Icon;
+use rune::Phase;
+use rune::ScrollSpec;
+use rune::TextEdit;
+use rune::TextStyle;
+use rune::Tx;
+use rune::WindowSpec;
+use rune::col;
+use rune::el;
+use rune::icon;
+use rune::row;
+use rune::text;
+use rune_kit::Button;
+use rune_kit::ButtonVariant;
+use rune_kit::ControlSize;
+use rune_kit::Kit;
+use rune_kit::Select;
+use rune_kit::SelectAppearance;
+use rune_kit::Switch;
+use rune_kit::TextInput;
 use rune_theme_opencode::icons as ic;
 
-use crate::config::{
-    AnchorSource, ComboOrder, Config, CursorCorner, FloatDirection, FontFamily, KeyOrientation,
-    Motion, OpacityMode, TextAlign, WorkspaceMode,
-};
+use crate::config::AnchorSource;
+use crate::config::ComboOrder;
+use crate::config::Config;
+use crate::config::CursorCorner;
+use crate::config::FloatDirection;
+use crate::config::FontFamily;
+use crate::config::KeyOrientation;
+use crate::config::Motion;
+use crate::config::OpacityMode;
+use crate::config::TextAlign;
+use crate::config::WorkspaceMode;
 use crate::presets;
 
 pub const SETTINGS_SIZE: (f32, f32) = (980.0, 760.0);
@@ -744,7 +773,7 @@ impl Settings {
     }
 
     pub fn set_opacity_fade_ms(&mut self, value: f32) {
-        self.config.opacity_fade_ms = (value > 0.0).then(|| value as u64);
+        self.config.opacity_fade_ms = (value > 0.0).then_some(value as u64);
     }
 
     pub fn set_font_size(&mut self, value: f32) {
@@ -1027,6 +1056,12 @@ impl Settings {
     }
 }
 
+impl Default for Settings {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 struct NamedWorkspace {
     id: i32,
     name: String,
@@ -1093,7 +1128,6 @@ pub fn save(settings: &mut Settings) {
     #[cfg(test)]
     {
         settings.status = Some("Saved".to_owned());
-        return;
     }
     #[cfg(not(test))]
     {
@@ -1215,7 +1249,7 @@ pub fn poll(s: &mut Settings, _now: f64, tx: &mut Tx) -> bool {
     }
     let due = s
         .last_status
-        .map_or(true, |at| at.elapsed() >= STATUS_INTERVAL);
+        .is_none_or(|at| at.elapsed() >= STATUS_INTERVAL);
     if !due {
         return changed;
     }
@@ -2251,6 +2285,7 @@ fn preset_pill(p: Paint, key: &str, label: &'static str, accent: bool) -> El {
         )
 }
 
+#[allow(clippy::too_many_arguments)] // declarative row builder; a params struct would only relocate the list
 fn preset_row(
     p: Paint,
     key: String,
@@ -2782,6 +2817,7 @@ fn dialog_row(
     )
 }
 
+#[allow(clippy::too_many_arguments)] // declarative row builder; a params struct would only relocate the list
 fn switch_configure_row(
     p: Paint,
     s: &Settings,
@@ -3029,6 +3065,7 @@ fn choice_option(
     out
 }
 
+#[allow(clippy::too_many_arguments)] // declarative row builder; a params struct would only relocate the list
 fn editable_stepper_row(
     p: Paint,
     key: &'static str,
@@ -3102,6 +3139,7 @@ fn editable_stepper_row(
         )
 }
 
+#[allow(clippy::too_many_arguments)] // declarative row builder; a params struct would only relocate the list
 fn configure_launcher(
     p: Paint,
     key: &'static str,
@@ -3678,7 +3716,9 @@ fn falloff_dialog_body(
         )
 }
 
-const COLOUR_FIELDS: [(&str, &str, fn(&Config) -> &str); 6] = [
+type ColourField = (&'static str, &'static str, fn(&Config) -> &str);
+
+const COLOUR_FIELDS: [ColourField; 6] = [
     ("background", "Background", |c| &c.colors.background),
     ("foreground", "Foreground", |c| &c.colors.foreground),
     ("key_background", "Key background", |c| {
@@ -4029,16 +4069,14 @@ fn sim_window_poll_at(s: &mut Settings, now: f64, tx: &mut Tx, path: &Path) -> b
             }
             _ => false,
         };
-        if should_load {
-            if let Ok(cfg) = Config::load(path) {
-                let reset = s.config.simulation_reset_on_update;
-                s.config = cfg;
-                if reset {
-                    s.simulation.elapsed = 0.0;
-                    s.simulation.cycle = 0;
-                }
-                changed = true;
+        if should_load && let Ok(cfg) = Config::load(path) {
+            let reset = s.config.simulation_reset_on_update;
+            s.config = cfg;
+            if reset {
+                s.simulation.elapsed = 0.0;
+                s.simulation.cycle = 0;
             }
+            changed = true;
         }
     }
     if s.simulation.playing && !s.simulation.reduced_motion {
@@ -4576,9 +4614,14 @@ fn dialog_overlays(
 
 #[cfg(test)]
 mod tests {
+    use rune::Env;
+    use rune::Key;
+    use rune::KeyEvent;
+    use rune::Mods;
+    use rune::Runtime;
+
     use super::*;
     use crate::config::Anchor;
-    use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
     fn sim_bubbles<S>(rt: &Runtime<S>) -> Vec<rune::ElementInfo> {
         rt.elements()
@@ -4925,8 +4968,10 @@ mod tests {
     #[test]
     fn deleting_a_user_preset_removes_it_and_keeps_config() {
         let name = unique_preset_name("delete");
-        let mut preset_cfg = Config::default();
-        preset_cfg.max_keys = 11;
+        let preset_cfg = Config {
+            max_keys: 11,
+            ..Default::default()
+        };
         presets::save_user_preset(&name, &preset_cfg).unwrap();
 
         let mut s = Settings::from_config(Config::default());
@@ -5694,8 +5739,10 @@ mod tests {
 
     #[test]
     fn editing_gap_clears_the_spacing_alias() {
-        let mut config = Config::default();
-        config.spacing = Some(9.0);
+        let config = Config {
+            spacing: Some(9.0),
+            ..Default::default()
+        };
         let mut s = Settings::from_config(config);
         assert_eq!(
             s.config.gap(),
@@ -7242,13 +7289,14 @@ mod tests {
     }
 
     fn falloff_config(falloff: f32) -> Config {
-        let mut cfg = Config::default();
-        cfg.opacity_mode = OpacityMode::Both;
-        cfg.opacity = 1.0;
-        cfg.opacity_min = 0.15;
-        cfg.opacity_fade_ms = Some(1200);
-        cfg.opacity_falloff = falloff;
-        cfg
+        Config {
+            opacity_mode: OpacityMode::Both,
+            opacity: 1.0,
+            opacity_min: 0.15,
+            opacity_fade_ms: Some(1200),
+            opacity_falloff: falloff,
+            ..Default::default()
+        }
     }
 
     fn falloff_dialog_runtime(cfg: Config, age: f64) -> Runtime<Settings> {
@@ -8292,11 +8340,13 @@ mod tests {
     }
 
     fn dialog_option_value(space: bool, space_hide: bool, key: &str) -> Option<String> {
-        let mut cfg = Config::default();
-        cfg.separate_by_space = space;
-        cfg.space_hide_marker = space_hide;
-        cfg.separate_by_enter = space;
-        cfg.enter_hide_marker = space_hide;
+        let cfg = Config {
+            separate_by_space: space,
+            space_hide_marker: space_hide,
+            separate_by_enter: space,
+            enter_hide_marker: space_hide,
+            ..Default::default()
+        };
         let mut s = Settings::from_config(cfg);
         s.dialog = Some(DialogKind::Separation);
         let mut rt = Runtime::new(s, view, SETTINGS_SIZE, Env::new(true, 2.0));
@@ -8549,8 +8599,10 @@ mod tests {
     #[test]
     fn simulation_window_poll_loads_config_on_first_check() {
         let path = sim_test_config_path();
-        let mut cfg = Config::default();
-        cfg.separator = "·".to_owned();
+        let cfg = Config {
+            separator: "·".to_owned(),
+            ..Default::default()
+        };
         Config::save(&path, &cfg).unwrap();
 
         let mut s = Settings::from_config(Config::default());
@@ -8572,8 +8624,10 @@ mod tests {
     #[test]
     fn simulation_window_poll_resets_timing_only_when_configured() {
         let path = sim_test_config_path();
-        let mut cfg = Config::default();
-        cfg.simulation_reset_on_update = true;
+        let cfg = Config {
+            simulation_reset_on_update: true,
+            ..Default::default()
+        };
         Config::save(&path, &cfg).unwrap();
 
         let mut s = Settings::from_config(Config::default());
@@ -8891,8 +8945,10 @@ mod tests {
 
     #[test]
     fn simulation_zoom_keeps_bubbles_bottom_right_anchored() {
-        let mut cfg = Config::default();
-        cfg.anchor = Anchor::BottomRight;
+        let cfg = Config {
+            anchor: Anchor::BottomRight,
+            ..Default::default()
+        };
         let mut s = Settings::from_config(cfg);
         s.simulation.playing = false;
         s.simulation.elapsed = 2.0;
@@ -9054,10 +9110,12 @@ mod tests {
     #[test]
     fn simulation_word_bubbles_honor_the_configured_separator() {
         let render_label = |separator: &str| {
-            let mut cfg = Config::default();
-            cfg.combine_chords = true;
-            cfg.separate_by_space = true;
-            cfg.separator = separator.to_owned();
+            let cfg = Config {
+                combine_chords: true,
+                separate_by_space: true,
+                separator: separator.to_owned(),
+                ..Default::default()
+            };
             let mut s = Settings::from_config(cfg);
             s.simulation.elapsed = 1.5;
             let mut rt = Runtime::new(s, view, SETTINGS_SIZE, Env::new(true, 2.0));
@@ -9088,10 +9146,12 @@ mod tests {
 
     #[test]
     fn simulation_word_bubbles_show_the_space_marker_and_caret() {
-        let mut cfg = Config::default();
-        cfg.combine_chords = true;
-        cfg.separate_by_space = true;
-        cfg.separator = "·".to_owned();
+        let cfg = Config {
+            combine_chords: true,
+            separate_by_space: true,
+            separator: "·".to_owned(),
+            ..Default::default()
+        };
         let mut s = Settings::from_config(cfg);
         s.simulation.elapsed = 1.8;
         let mut rt = Runtime::new(s, view, SETTINGS_SIZE, Env::new(true, 2.0));
@@ -9115,9 +9175,11 @@ mod tests {
     #[test]
     fn simulation_bubbles_use_configured_font_and_radius() {
         let render = |font_size: f32, radius: f32| {
-            let mut cfg = Config::default();
-            cfg.font_size = font_size;
-            cfg.radius = radius;
+            let cfg = Config {
+                font_size,
+                radius,
+                ..Default::default()
+            };
             let mut s = Settings::from_config(cfg);
             s.simulation.elapsed = 1.5;
             let mut rt = Runtime::new(s, view, SETTINGS_SIZE, Env::new(true, 2.0));
@@ -9134,7 +9196,7 @@ mod tests {
 
     #[test]
     fn only_the_sidebar_preview_carries_an_horizontal_edge_mask() {
-        assert!(
+        const _: () = assert!(
             SIM_EDGE_FADE_PX >= 20.0,
             "the sidebar mask needs a visible fade width"
         );
@@ -9175,8 +9237,10 @@ mod tests {
     #[test]
     fn sidebar_preview_honors_the_configured_anchor() {
         let bubble_offset = |anchor: Anchor| {
-            let mut cfg = Config::default();
-            cfg.anchor = anchor;
+            let cfg = Config {
+                anchor,
+                ..Default::default()
+            };
             let mut rt = Runtime::new(
                 Settings::from_config(cfg),
                 view,
@@ -9203,10 +9267,12 @@ mod tests {
     #[test]
     fn sidebar_preview_honors_free_float_direction() {
         let bubble_y = |direction: FloatDirection| {
-            let mut cfg = Config::default();
-            cfg.motion = Motion::FreeFloat;
-            cfg.free_float_direction = direction;
-            cfg.free_float_velocity = 200.0;
+            let cfg = Config {
+                motion: Motion::FreeFloat,
+                free_float_direction: direction,
+                free_float_velocity: 200.0,
+                ..Default::default()
+            };
             let mut s = Settings::from_config(cfg);
             s.simulation.elapsed = 1.5;
             let mut rt = Runtime::new(s, view, SETTINGS_SIZE, Env::new(true, 2.0));
@@ -9229,14 +9295,13 @@ mod tests {
 
     #[test]
     fn sidebar_preview_places_and_lifts_bubbles_like_the_overlay() {
-        let config = || {
-            let mut cfg = Config::default();
-            cfg.anchor = Anchor::BottomRight;
-            cfg.motion = Motion::FreeFloat;
-            cfg.free_float_velocity = 120.0;
-            cfg.free_float_direction = FloatDirection::Up;
-            cfg.separate_by_space = true;
-            cfg
+        let config = || Config {
+            anchor: Anchor::BottomRight,
+            motion: Motion::FreeFloat,
+            free_float_velocity: 120.0,
+            free_float_direction: FloatDirection::Up,
+            separate_by_space: true,
+            ..Default::default()
         };
 
         let render_sidebar = |elapsed: f64| {
@@ -9327,12 +9392,14 @@ mod tests {
 
     #[test]
     fn simulation_motion_is_smooth_within_one_keystroke_interval() {
-        let mut cfg = Config::default();
-        cfg.anchor = Anchor::BottomRight;
-        cfg.motion = Motion::FreeFloat;
-        cfg.free_float_velocity = 120.0;
-        cfg.free_float_direction = FloatDirection::Up;
-        cfg.separate_by_space = true;
+        let cfg = Config {
+            anchor: Anchor::BottomRight,
+            motion: Motion::FreeFloat,
+            free_float_velocity: 120.0,
+            free_float_direction: FloatDirection::Up,
+            separate_by_space: true,
+            ..Default::default()
+        };
         let mut s = Settings::from_config(cfg);
         s.simulation.cycle = 0;
         s.simulation.playing = false;

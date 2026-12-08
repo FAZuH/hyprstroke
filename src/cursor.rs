@@ -43,7 +43,6 @@ fn hyprctl(args: &[&str]) -> Option<String> {
 fn number_after(line: &str, marker: &str) -> Option<f32> {
     line.split_once(marker)?
         .1
-        .trim()
         .split_whitespace()
         .next()?
         .parse()

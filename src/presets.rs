@@ -1,7 +1,11 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use crate::config::{Anchor, Config, Motion, OpacityMode};
+use crate::config::Anchor;
+use crate::config::Config;
+use crate::config::Motion;
+use crate::config::OpacityMode;
 
 pub struct Preset {
     pub name: &'static str,
@@ -12,45 +16,53 @@ pub struct Preset {
 pub fn builtin() -> &'static [Preset] {
     static PRESETS: OnceLock<Vec<Preset>> = OnceLock::new();
     PRESETS.get_or_init(|| {
-        let mut balanced = Config::default();
-        balanced.max_keys = 6;
-        balanced.show_modifiers = true;
-        balanced.color_modifiers = true;
-        balanced.combine_chords = true;
-        balanced.combine_require_modifier = true;
-        balanced.deduplicate_repeated_bubbles = true;
-        balanced.separate_by_space = true;
-        balanced.key_lifetime_ms = 1200;
+        let balanced = Config {
+            max_keys: 6,
+            show_modifiers: true,
+            color_modifiers: true,
+            combine_chords: true,
+            combine_require_modifier: true,
+            deduplicate_repeated_bubbles: true,
+            separate_by_space: true,
+            key_lifetime_ms: 1200,
+            ..Default::default()
+        };
 
-        let mut minimal = Config::default();
-        minimal.max_keys = 4;
-        minimal.show_modifiers = false;
-        minimal.combine_chords = true;
-        minimal.deduplicate_repeated_bubbles = true;
-        minimal.separate_by_max_keys = false;
-        minimal.separate_by_space = false;
-        minimal.separate_by_time = false;
-        minimal.separate_by_enter = false;
-        minimal.key_lifetime_ms = 800;
-        minimal.gap = 4.0;
+        let minimal = Config {
+            max_keys: 4,
+            show_modifiers: false,
+            combine_chords: true,
+            deduplicate_repeated_bubbles: true,
+            separate_by_max_keys: false,
+            separate_by_space: false,
+            separate_by_time: false,
+            separate_by_enter: false,
+            key_lifetime_ms: 800,
+            gap: 4.0,
+            ..Default::default()
+        };
 
-        let mut presentation = Config::default();
-        presentation.opacity_mode = OpacityMode::Static;
-        presentation.color_modifiers = true;
-        presentation.font_size = 28.0;
-        presentation.radius = 12.0;
-        presentation.key_lifetime_ms = 2000;
-        presentation.descriptive_key_names = true;
-        presentation.max_keys = 6;
-        presentation.anchor = Anchor::BottomCenter;
+        let presentation = Config {
+            opacity_mode: OpacityMode::Static,
+            color_modifiers: true,
+            font_size: 28.0,
+            radius: 12.0,
+            key_lifetime_ms: 2000,
+            descriptive_key_names: true,
+            max_keys: 6,
+            anchor: Anchor::BottomCenter,
+            ..Default::default()
+        };
 
-        let mut trail = Config::default();
-        trail.motion = Motion::FreeFloat;
-        trail.opacity_mode = OpacityMode::ByTime;
-        trail.opacity_fade_ms = Some(2000);
-        trail.max_keys = 10;
-        trail.key_lifetime_ms = 3000;
-        trail.font_size = 18.0;
+        let trail = Config {
+            motion: Motion::FreeFloat,
+            opacity_mode: OpacityMode::ByTime,
+            opacity_fade_ms: Some(2000),
+            max_keys: 10,
+            key_lifetime_ms: 3000,
+            font_size: 18.0,
+            ..Default::default()
+        };
 
         vec![
             Preset {
@@ -118,10 +130,10 @@ fn user_preset_names_in(dir: &Path) -> Vec<String> {
             if path.extension().and_then(|e| e.to_str()) != Some("toml") {
                 continue;
             }
-            if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
-                if valid_name(stem) {
-                    names.push(stem.to_owned());
-                }
+            if let Some(stem) = path.file_stem().and_then(|s| s.to_str())
+                && valid_name(stem)
+            {
+                names.push(stem.to_owned());
             }
         }
     }
@@ -201,9 +213,11 @@ mod tests {
                 .unwrap()
                 .as_nanos()
         ));
-        let mut cfg = Config::default();
-        cfg.max_keys = 11;
-        cfg.gap = 9.0;
+        let cfg = Config {
+            max_keys: 11,
+            gap: 9.0,
+            ..Default::default()
+        };
         save_user_preset_in(&dir, "my-preset", &cfg).unwrap();
         assert_eq!(user_preset_names_in(&dir), vec!["my-preset".to_owned()]);
         let loaded = load_user_preset_in(&dir, "my-preset").unwrap();
