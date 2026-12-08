@@ -8,7 +8,12 @@
 //!     roundtrip, legacy compatibility and absence of panics on arbitrary bytes.
 //!
 //! Run: `cargo test --test formal_state`.
-//! Scope is bounded random testing (proptest), not exhaustive proof.
+//! Scope is bounded random testing (proptest), not exhaustive proof: a pass means
+//! "no counterexample in the sampled cases", never "proved correct". On failure
+//! keep `proptest-regressions/formal_state.txt`: it replays the case.
+//! Not covered: expiry (`State::expire`) and its interaction with `held` /
+//! `chord_anchor`; rendering, layout and geometry (`tests/ui.rs`); the daemon's
+//! socket auth and peer-uid check (needs root); config parsing.
 
 use std::io::Cursor;
 
