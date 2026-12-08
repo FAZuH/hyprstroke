@@ -25,7 +25,7 @@ The daemon rejects peers whose uid is not `OWNER_UID` (`1000`, the first user's 
 
 The unit uses `Type=exec` and these hardening settings: `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `ProtectKernelTunables`, `ProtectControlGroups`, `RestrictNamespaces`, `LockPersonality`, and `CapabilityBoundingSet=CAP_DAC_READ_SEARCH`.
 
-The installer records what it placed in `$XDG_DATA_HOME/hyprstroke/install.toml`. Uninstall reads that manifest, disables the service, and removes the recorded files. It keeps the config file and the `hyprstroke` group.
+The installer records what it placed in `$XDG_DATA_HOME/hyprstroke/install.toml`. Uninstall reads that manifest, disables the service, and removes the recorded files. It keeps the config file unless `--purge` is given, and never touches the presets directory. It deletes the `hyprstroke` group with `groupdel` when the unit is in `/etc/systemd/system` and no member remains; otherwise it prints the members that keep it.
 
 ## Code layout
 

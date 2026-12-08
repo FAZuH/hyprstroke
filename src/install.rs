@@ -46,6 +46,21 @@ Options:
   -h, --help         show this help
 ";
 
+pub const UNINSTALL_HELP: &str = "\
+usage: hyprstroke uninstall [OPTIONS]
+       hyprstroke install --uninstall [OPTIONS]
+
+Remove the client, desktop entry, icon, daemon and systemd unit that install
+placed. The config file is kept unless --purge is given; presets are always
+kept. The hyprstroke group is removed when nothing else uses it.
+
+Options:
+  --purge            also remove the config file
+  --dry-run          print the actions without changing anything
+  --force            remove the unit even if this command did not install it
+  -h, --help         show this help
+";
+
 /// What `install` will do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -68,6 +83,7 @@ pub struct Options {
     pub data_dir: PathBuf,
     pub config_dir: PathBuf,
     pub no_service: bool,
+    pub purge: bool,
     pub dry_run: bool,
     pub force: bool,
 }
@@ -85,6 +101,7 @@ impl Options {
             data_dir,
             config_dir,
             no_service: false,
+            purge: false,
             dry_run: false,
             force: false,
         }
@@ -123,11 +140,14 @@ impl Options {
     }
 }
 
-/// Parses the arguments after the programme name: `install ...` or `uninstall ...`.
-/// `Ok(None)` means help was requested.
-pub fn parse(args: &[String]) -> Result<Option<Invocation>, String> {
+enum Parsed {
+    Help(Mode),
+    Run(Invocation),
+}
+
+fn walk(args: &[String]) -> Result<Parsed, String> {
     let Some(command) = args.first() else {
-        return Ok(None);
+        return Ok(Parsed::Help(Mode::Install));
     };
     let mut mode = match command.as_str() {
         "install" => Mode::Install,
@@ -142,8 +162,9 @@ pub fn parse(args: &[String]) -> Result<Option<Invocation>, String> {
             _ => (args[i].as_str(), None),
         };
         match flag {
-            "-h" | "--help" => return Ok(None),
+            "-h" | "--help" => return Ok(Parsed::Help(mode)),
             "--uninstall" => mode = Mode::Uninstall,
+            "--purge" => options.purge = true,
             "--no-service" => options.no_service = true,
             "--dry-run" => options.dry_run = true,
             "--force" => options.force = true,
@@ -158,7 +179,29 @@ pub fn parse(args: &[String]) -> Result<Option<Invocation>, String> {
         }
         i += 1;
     }
-    Ok(Some(Invocation { mode, options }))
+    Ok(Parsed::Run(Invocation { mode, options }))
+}
+
+/// Parses the arguments after the programme name: `install ...` or `uninstall ...`.
+/// `Ok(None)` means help was requested.
+pub fn parse(args: &[String]) -> Result<Option<Invocation>, String> {
+    match walk(args)? {
+        Parsed::Help(_) => Ok(None),
+        Parsed::Run(invocation) => Ok(Some(invocation)),
+    }
+}
+
+/// The help text for the mode the arguments select.
+pub fn help(args: &[String]) -> &'static str {
+    let mode = match walk(args) {
+        Ok(Parsed::Help(mode)) => mode,
+        Ok(Parsed::Run(invocation)) => invocation.mode,
+        Err(_) => Mode::Install,
+    };
+    match mode {
+        Mode::Install => HELP,
+        Mode::Uninstall => UNINSTALL_HELP,
+    }
 }
 
 fn value(
@@ -426,18 +469,46 @@ impl Run<'_> {
         if let Some(daemon) = &manifest.daemon {
             self.remove_file(daemon)?;
         }
+
+        if self.opts.purge {
+            self.remove_file(&manifest.config)?;
+        } else {
+            self.note(format!("kept {}", manifest.config.display()));
+        }
+        if manifest.group {
+            self.remove_group(manifest.unit.as_deref())?;
+        }
+
         self.remove_file(&manifest_path)?;
         if !self.opts.dry_run
             && let Some(parent) = manifest_path.parent()
         {
             let _ = fs::remove_dir(parent);
         }
+        Ok(())
+    }
 
-        self.note(format!("kept {}", manifest.config.display()));
-        if manifest.group {
-            self.note(format!(
-                "left the {SERVICE_GROUP} group in place; remove it yourself if nothing else uses it"
-            ));
+    fn remove_group(&mut self, unit: Option<&Path>) -> Result<(), Error> {
+        let Some(members) = group_members() else {
+            return Ok(());
+        };
+        let unit_live = unit.is_some_and(systemd_is_live);
+        match group_action(unit_live, &members) {
+            GroupAction::Remove => {
+                self.prime_sudo()?;
+                self.run_privileged(&["groupdel", SERVICE_GROUP])?;
+            }
+            GroupAction::Keep(members) if members.is_empty() => {
+                self.note(format!(
+                    "left the {SERVICE_GROUP} group in place; remove it yourself if nothing else uses it"
+                ));
+            }
+            GroupAction::Keep(members) => {
+                self.note(format!(
+                    "left the {SERVICE_GROUP} group in place; still used by {}",
+                    members.join(", ")
+                ));
+            }
         }
         Ok(())
     }
@@ -689,12 +760,50 @@ fn current_user() -> Result<String, Error> {
         .map_err(|_| Error::io("USER", io::Error::from(io::ErrorKind::NotFound)))
 }
 
+/// What uninstall does with the `hyprstroke` group.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GroupAction {
+    /// Delete the group: it is empty and the unit is in the live systemd directory.
+    Remove,
+    /// Keep the group; these members still belong to it.
+    Keep(Vec<String>),
+}
+
+/// Decides the fate of the service group. `unit_live` is true when the unit
+/// lives in the real systemd directory; `members` is the current member list.
+pub fn group_action(unit_live: bool, members: &[String]) -> GroupAction {
+    if unit_live && members.is_empty() {
+        GroupAction::Remove
+    } else {
+        GroupAction::Keep(members.to_vec())
+    }
+}
+
 fn group_exists() -> bool {
     Command::new("getent")
         .args(["group", SERVICE_GROUP])
         .output()
         .map(|output| output.status.success())
         .unwrap_or(false)
+}
+
+fn group_members() -> Option<Vec<String>> {
+    let output = Command::new("getent")
+        .args(["group", SERVICE_GROUP])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let members = text.trim_end().rsplit(':').next().unwrap_or_default();
+    Some(
+        members
+            .split(',')
+            .filter(|member| !member.is_empty())
+            .map(str::to_owned)
+            .collect(),
+    )
 }
 
 fn user_in_group(user: &str) -> bool {

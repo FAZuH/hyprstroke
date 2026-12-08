@@ -107,7 +107,7 @@ fn startup_action(args: &[String]) -> StartupAction {
 fn run_install(args: &[String]) -> i32 {
     match hyprstroke::install::parse(args) {
         Ok(None) => {
-            print!("{}", hyprstroke::install::HELP);
+            print!("{}", hyprstroke::install::help(args));
             0
         }
         Ok(Some(invocation)) => {

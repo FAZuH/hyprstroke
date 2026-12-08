@@ -29,7 +29,7 @@ It also installs `hyprstroked` to `/usr/local/bin` and the systemd unit to `/etc
 
 After the first install, log out and back in so your session joins the `hyprstroke` group. To skip the logout, run `newgrp hyprstroke`.
 
-`hyprstroke uninstall` is an alias for `hyprstroke install --uninstall`. Uninstall disables the service and keeps the config file and the group. `hyprstroke install --help` lists all options, including `--dry-run` and `--no-service`.
+`hyprstroke uninstall` is an alias for `hyprstroke install --uninstall`. Uninstall disables the service and removes what install placed. It keeps the config file unless you pass `--purge`, and always keeps the presets directory. It removes the `hyprstroke` group when it is empty, or names the members that still use it. `hyprstroke install --help` and `hyprstroke uninstall --help` list the options for each command, including `--dry-run`, `--no-service` and `--purge`.
 
 <details>
 <summary>Manual install</summary>

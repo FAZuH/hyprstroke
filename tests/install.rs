@@ -39,6 +39,7 @@ fn options(root: &Path) -> Options {
         data_dir: root.join("data"),
         config_dir: root.join("config"),
         no_service: false,
+        purge: false,
         dry_run: false,
         force: false,
     }
@@ -123,6 +124,24 @@ fn parse_accepts_uninstall_as_a_command_and_a_flag() {
 }
 
 #[test]
+fn parse_reads_purge_only_when_given() {
+    assert!(
+        install::parse(&args(&["uninstall", "--purge"]))
+            .unwrap()
+            .unwrap()
+            .options
+            .purge
+    );
+    assert!(
+        !install::parse(&args(&["uninstall"]))
+            .unwrap()
+            .unwrap()
+            .options
+            .purge
+    );
+}
+
+#[test]
 fn parse_returns_none_for_help() {
     assert!(
         install::parse(&args(&["install", "--help"]))
@@ -134,6 +153,22 @@ fn parse_returns_none_for_help() {
             .unwrap()
             .is_none()
     );
+}
+
+#[test]
+fn help_follows_the_selected_mode() {
+    assert_eq!(install::help(&args(&["install"])), install::HELP);
+    assert_eq!(
+        install::help(&args(&["uninstall"])),
+        install::UNINSTALL_HELP
+    );
+    assert_eq!(
+        install::help(&args(&["install", "--uninstall"])),
+        install::UNINSTALL_HELP
+    );
+    assert!(install::UNINSTALL_HELP.starts_with("usage: hyprstroke uninstall"));
+    assert!(install::UNINSTALL_HELP.contains("--purge"));
+    assert!(!install::HELP.contains("--purge"));
 }
 
 #[test]
@@ -267,6 +302,59 @@ fn uninstall_removes_installed_files_and_keeps_the_config() {
 
     let (result, _) = run(&invocation(Mode::Uninstall, opts), &sources);
     assert!(matches!(result, Err(install::Error::NotInstalled(_))));
+}
+
+#[test]
+fn uninstall_purges_the_config_only_on_request() {
+    let root = TempDir::new("purge");
+    let opts = options(root.path());
+    let sources = sources(root.path());
+    let presets = opts.config_path().parent().unwrap().join("presets");
+    fs::create_dir_all(&presets).unwrap();
+    fs::write(presets.join("work.toml"), "max_keys = 2\n").unwrap();
+
+    run(&invocation(Mode::Install, opts.clone()), &sources)
+        .0
+        .unwrap();
+    let (result, out) = run(&invocation(Mode::Uninstall, opts.clone()), &sources);
+    result.unwrap();
+    assert!(opts.config_path().is_file());
+    assert!(out.contains(&format!("kept {}", opts.config_path().display())));
+
+    run(&invocation(Mode::Install, opts.clone()), &sources)
+        .0
+        .unwrap();
+    let mut purge = opts.clone();
+    purge.purge = true;
+    let (result, out) = run(&invocation(Mode::Uninstall, purge), &sources);
+    result.unwrap();
+    assert!(!opts.config_path().exists());
+    assert!(out.contains(&format!("removed {}", opts.config_path().display())));
+    assert_eq!(
+        fs::read_to_string(presets.join("work.toml")).unwrap(),
+        "max_keys = 2\n"
+    );
+}
+
+#[test]
+fn the_group_is_removed_only_when_empty_and_the_unit_is_live() {
+    let alice = vec!["alice".to_owned()];
+    assert_eq!(
+        install::group_action(true, &[]),
+        install::GroupAction::Remove
+    );
+    assert_eq!(
+        install::group_action(true, &alice),
+        install::GroupAction::Keep(alice.clone())
+    );
+    assert_eq!(
+        install::group_action(false, &[]),
+        install::GroupAction::Keep(Vec::new())
+    );
+    assert_eq!(
+        install::group_action(false, &alice),
+        install::GroupAction::Keep(alice)
+    );
 }
 
 #[test]
