@@ -13,7 +13,7 @@ The split is the security boundary: the root daemon reads `/dev/input`, the clie
 | Service unit, socket permissions, hardening | `hyprstroked.service`, rendered by `src/install.rs` |
 | Install and uninstall behavior | `hyprstroke install --help`; `tests/install.rs` |
 | Config keys and defaults | `config.example.toml`; `src/config.rs` |
-| Headless UI verification | `scripts/verify/` (`preflight.sh`, `tap-control.sh`) |
+| Headless UI verification | `scripts/verify/preflight.sh`, `scripts/verify/tap-control.sh` |
 | Code layout | `src/lib.rs` module declarations |
 
 ## Build and test
