@@ -389,6 +389,26 @@ fn agent_text_has_no_stale_source_pins() {
 }
 
 #[test]
+fn feature_map_covers_feature_files() {
+    let map = read(".agents/skills/verify-hyprstroke/features/README.md");
+    let mapped: BTreeSet<String> = link_targets(&map)
+        .into_iter()
+        .filter(|target| target.ends_with(".md") && !target.contains('#'))
+        .collect();
+    let mut actual = BTreeSet::new();
+    let dir = root().join(".agents/skills/verify-hyprstroke/features");
+    if dir.is_dir() {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let name = entry.unwrap().file_name().to_string_lossy().to_string();
+            if name.ends_with(".md") && name != "README.md" {
+                actual.insert(name);
+            }
+        }
+    }
+    assert_eq!(mapped, actual, "features/README.md must list exactly the feature files");
+}
+
+#[test]
 fn markdown_references_existing_paths() {
     let mut missing = Vec::new();
     for file in markdown_files() {
