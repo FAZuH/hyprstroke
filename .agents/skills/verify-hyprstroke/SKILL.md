@@ -31,7 +31,7 @@ test -x target/debug/hyprstroke && test -x target/debug/hyprstroked
 ```
 
 Ready means both binaries exist and `target/debug/hyprstroke --help` exits 0
-printing `usage: hyprstroke [settings]`. There is no server to keep alive:
+printing `usage: hyprstroke [settings|install]`. There is no server to keep alive:
 `--snap`, `--tree` and `--script` render offscreen and exit.
 
 ## Doctor
@@ -70,7 +70,6 @@ Set up one evidence directory per run and keep every artifact there.
 
 ```sh
 REPO="$(git rev-parse --show-toplevel)"
-SKILL_DIR="$REPO/.agents/skills/verify-hyprstroke"
 EVIDENCE="$REPO/.scratch/verify-evidence/$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$EVIDENCE/isolated-config/hyprstroke"
 cp "$APP_WT/config.example.toml" "$EVIDENCE/isolated-config/hyprstroke/config.toml"
@@ -94,7 +93,7 @@ the settings UI writes `config.toml` on every control change.
 2. Settings surface (the real UI, driven like a user):
 
    ```sh
-   "$SKILL_DIR/scripts/tap-control.sh" "$EVIDENCE/settings" \
+   scripts/verify/tap-control.sh "$EVIDENCE/settings" \
        "Behavior" "Descriptive names"
    ```
 
@@ -182,13 +181,13 @@ Cleanup removes instances and scratch state, never the evidence directory.
 
 ## Helpers
 
-`scripts/tap-control.sh` drives the real settings UI. It dumps the tree,
+`scripts/verify/tap-control.sh` drives the real settings UI. It dumps the tree,
 finds each labelled control (smallest matching element wins, so a switch
 inside a row is tapped, not the row), appends a tap to a script, replays it,
 snapshots the result and diffs the isolated config.
 
 ```sh
-"$SKILL_DIR/scripts/tap-control.sh" <evidence-dir> "Behavior" "Descriptive names"
+scripts/verify/tap-control.sh <evidence-dir> "Behavior" "Descriptive names"
 ```
 
 It requires a built `$APP_WT/target/debug/hyprstroke` (override with

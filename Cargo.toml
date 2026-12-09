@@ -15,6 +15,7 @@ path = "src/bin/hyprstroked.rs"
 
 [dev-dependencies]
 proptest = "1"
+toml = "1"
 
 [dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "3d037b49e459cd45d9438a46d50be3b20d53542a", default-features = false, features = ["embedded-fonts"] }
