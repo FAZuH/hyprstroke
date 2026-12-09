@@ -416,7 +416,8 @@ fn markdown_references_existing_paths() {
         for word in text.split(|ch: char| {
             ch.is_whitespace() || matches!(ch, '`' | '"' | '\'' | '(' | ')' | ',' | ';')
         }) {
-            // Repo-relative paths only: a bare `sync.sh` may name external tooling.
+            // Repo-relative paths only; bare `.sh` names are checked in
+            // `markdown_describes_only_this_repo`.
             let is_script = word.ends_with(".sh") && word.contains('/');
             let is_source = word.ends_with(".rs") && word.contains('/');
             if is_script || is_source {
@@ -429,4 +430,116 @@ fn markdown_references_existing_paths() {
         }
     }
     assert!(missing.is_empty(), "markdown points at missing files:\n{}", missing.join("\n"));
+}
+
+fn collect_files(dir: &Path, extension: &str, out: &mut Vec<PathBuf>) {
+    if !dir.is_dir() {
+        return;
+    }
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            collect_files(&path, extension, out);
+        } else if path.extension().is_some_and(|ext| ext == extension) {
+            out.push(path);
+        }
+    }
+}
+
+/// Every shell script in the repo must at least parse. Markdown blocks were
+/// already checked; the scripts themselves were not.
+#[test]
+fn shell_scripts_parse() {
+    if !has_bash() {
+        eprintln!("bash not available; skipping");
+        return;
+    }
+    let mut scripts = vec![root().join("dev.sh")];
+    collect_files(&root().join("dev"), "sh", &mut scripts);
+    collect_files(&root().join("scripts"), "sh", &mut scripts);
+    scripts.sort();
+    let mut failures = Vec::new();
+    for script in &scripts {
+        let output = Command::new("bash").arg("-n").arg(script).output().unwrap();
+        if !output.status.success() {
+            failures.push(format!(
+                "{}:\n{}",
+                relative(script),
+                String::from_utf8_lossy(&output.stderr)
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "shell syntax errors:\n{}", failures.join("\n"));
+}
+
+/// dev.sh is synced project-sync tooling; it must not reference files this
+/// repo does not have (a demo tape, a diagrams dir, another binary). A
+/// re-sync that brings such references back fails here.
+#[test]
+fn dev_sh_references_exist_in_this_repo() {
+    let text = read("dev.sh");
+    assert!(
+        !text.contains("tomo"),
+        "dev.sh references the tomo binary, which this repo does not build"
+    );
+    let mut missing = Vec::new();
+    for word in text.split(|ch: char| {
+        ch.is_whitespace() || matches!(ch, '"' | '\'' | '`' | '(' | ')' | ';' | ',')
+    }) {
+        if !(word.starts_with("scripts/") || word.starts_with("docs/")) {
+            continue;
+        }
+        // For globs and templated paths, check the longest concrete prefix.
+        let concrete: Vec<&str> = word
+            .split('/')
+            .take_while(|seg| !seg.contains('*') && !seg.contains('$') && !seg.contains('{'))
+            .collect();
+        if concrete.is_empty() {
+            continue;
+        }
+        let is_glob = concrete.len() < word.split('/').count();
+        let path = root().join(concrete.join("/"));
+        let ok = if is_glob { path.is_dir() } else { path.exists() };
+        if !ok {
+            missing.push(format!("dev.sh -> {word}"));
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "dev.sh references missing paths:\n{}",
+        missing.join("\n")
+    );
+}
+
+/// Markdown must describe this repo, not the template it was synced from:
+/// no `crates/<member>/` workspace layout (this is a single crate) and no
+/// named `.sh` file that does not exist here.
+#[test]
+fn markdown_describes_only_this_repo() {
+    let mut problems = Vec::new();
+    for file in markdown_files() {
+        let text = std::fs::read_to_string(&file).unwrap();
+        if text.contains("crates/") {
+            problems.push(format!(
+                "{} mentions a crates/ workspace layout",
+                relative(&file)
+            ));
+        }
+        for word in text.split(|ch: char| {
+            ch.is_whitespace() || matches!(ch, '`' | '"' | '\'' | '(' | ')' | ',' | ';')
+        }) {
+            if word.ends_with(".sh") {
+                let found =
+                    file.parent().unwrap().join(word).exists() || root().join(word).exists();
+                if !found {
+                    problems.push(format!("{} -> {word}", relative(&file)));
+                }
+            }
+        }
+    }
+    assert!(
+        problems.is_empty(),
+        "docs describe another repo:\n{}",
+        problems.join("\n")
+    );
 }
