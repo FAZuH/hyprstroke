@@ -26,6 +26,10 @@ cargo build --release
 It asks for sudo once and creates the `hyprstroke` group. Log out and back in
 afterwards, or run `newgrp hyprstroke`.
 
+Install also writes and enables a systemd user unit
+(`~/.config/systemd/user/hyprstroke.service`) so the overlay starts at login.
+Pass `--no-start` to write the unit without enabling it.
+
 Uninstall:
 
 ```sh
@@ -82,6 +86,16 @@ other arguments. The overlay also accepts Rune's headless tooling flags (`--snap
 
 Configuration lives in `~/.config/hyprstroke/config.toml`. Copy `config.example.toml`
 to start; every key is optional. The settings window writes the same file.
+
+Read and write it from a script:
+
+```sh
+hyprstroke config get anchor
+hyprstroke config set anchor top_left
+hyprstroke config list          # every key with its effective value
+hyprstroke config list --json
+hyprstroke config dump          # the effective config as TOML
+```
 
 ## Docs
 

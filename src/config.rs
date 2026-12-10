@@ -513,6 +513,44 @@ impl Config {
             source,
         })
     }
+
+    /// Every key the `config` CLI accepts, in struct declaration order.
+    pub fn keys() -> &'static [KeySpec] {
+        KEYS
+    }
+
+    /// One key's effective value, as the `config` CLI prints it. `None` means
+    /// an optional key is unset.
+    pub fn get_key(&self, key: &str) -> Result<Option<String>, KeyError> {
+        let spec = key_spec(key).ok_or_else(|| KeyError::unknown(key))?;
+        let table = toml::Value::try_from(self)?;
+        match lookup(&table, key) {
+            Some(value) => Ok(Some(render_value(value))),
+            None if matches!(spec.kind, KeyKind::MaybeFloat | KeyKind::MaybeInt) => Ok(None),
+            None => Err(KeyError::Rejected {
+                key: key.to_owned(),
+                message: "missing from the serialized config".to_owned(),
+            }),
+        }
+    }
+
+    /// Sets one key from command-line text, validating it through the same
+    /// TOML parser `config.toml` uses, and returns the updated config.
+    pub fn set_key(&mut self, key: &str, raw: &str) -> Result<(), KeyError> {
+        let spec = key_spec(key).ok_or_else(|| KeyError::unknown(key))?;
+        let mut table = toml::Value::try_from(&*self)?;
+        match parse_key_value(spec, raw)? {
+            Parsed::Set(value) => insert_at(&mut table, key, value),
+            Parsed::Remove => remove_at(&mut table, key),
+        }
+        *self = table
+            .try_into()
+            .map_err(|source: toml::de::Error| KeyError::Rejected {
+                key: key.to_owned(),
+                message: source.to_string(),
+            })?;
+        Ok(())
+    }
 }
 
 #[derive(Debug, Error)]
@@ -540,6 +578,439 @@ pub enum ConfigError {
         #[source]
         source: std::io::Error,
     },
+}
+
+/// The value shape of one config key, used by the `config` CLI to parse input
+/// and to render it back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyKind {
+    Bool,
+    Int,
+    Float,
+    Text,
+    Choice(&'static [&'static str]),
+    /// An optional numeric key; setting it to `unset` removes it.
+    MaybeFloat,
+    MaybeInt,
+}
+
+/// One entry of the config key registry.
+#[derive(Debug, Clone, Copy)]
+pub struct KeySpec {
+    pub name: &'static str,
+    pub kind: KeyKind,
+}
+
+const KEY_ORIENTATIONS: &[&str] = &["horizontal", "vertical"];
+const OPACITY_MODES: &[&str] = &["static", "by_length", "by_time", "both"];
+const FONT_FAMILIES: &[&str] = &["sans", "mono"];
+const TEXT_ALIGNS: &[&str] = &["left", "center", "right"];
+const COMBO_ORDERS: &[&str] = &["right", "left"];
+const MOTIONS: &[&str] = &["anchored", "free_float"];
+const FLOAT_DIRECTIONS: &[&str] = &["up", "down", "left", "right"];
+const ANCHOR_SOURCES: &[&str] = &["screen", "cursor"];
+const CURSOR_CORNERS: &[&str] = &["top_left", "top_right", "bottom_left", "bottom_right"];
+const WORKSPACE_MODES: &[&str] = &["all", "follow_current", "specific"];
+
+/// Every key in [`Config`] and [`Colors`], in struct declaration order.
+/// `colors.<field>` names a field of the nested `[colors]` table.
+pub const KEYS: &[KeySpec] = &[
+    KeySpec {
+        name: "anchor",
+        kind: KeyKind::Choice(&ANCHORS),
+    },
+    KeySpec {
+        name: "min_bubble_width",
+        kind: KeyKind::MaybeFloat,
+    },
+    KeySpec {
+        name: "opacity",
+        kind: KeyKind::Float,
+    },
+    KeySpec {
+        name: "key_orientation",
+        kind: KeyKind::Choice(KEY_ORIENTATIONS),
+    },
+    KeySpec {
+        name: "opacity_mode",
+        kind: KeyKind::Choice(OPACITY_MODES),
+    },
+    KeySpec {
+        name: "opacity_min",
+        kind: KeyKind::Float,
+    },
+    KeySpec {
+        name: "opacity_falloff",
+        kind: KeyKind::Float,
+    },
+    KeySpec {
+        name: "opacity_fade_ms",
+        kind: KeyKind::MaybeInt,
+    },
+    KeySpec {
+        name: "width",
+        kind: KeyKind::MaybeFloat,
+    },
+    KeySpec {
+        name: "height",
+        kind: KeyKind::MaybeFloat,
+    },
+    KeySpec {
+        name: "max_keys",
+        kind: KeyKind::Int,
+    },
+    KeySpec {
+        name: "key_lifetime_ms",
+        kind: KeyKind::Int,
+    },
+    KeySpec {
+        name: "font_size",
+        kind: KeyKind::Float,
+    },
+    KeySpec {
+        name: "font_weight",
+        kind: KeyKind::Float,
+    },
+    KeySpec {
+        name: "font_family",
+        kind: KeyKind::Choice(FONT_FAMILIES),
+    },
+    KeySpec {
+        name: "padding",
+        kind: KeyKind::Float,
+    },
+    KeySpec {
+        name: "gap",
+        kind: KeyKind::Float,
+    },
+    KeySpec {
+        name: "spacing",
+        kind: KeyKind::MaybeFloat,
+    },
+    KeySpec {
+        name: "radius",
+        kind: KeyKind::Float,
+    },
+    KeySpec {
+        name: "text_align",
+        kind: KeyKind::Choice(TEXT_ALIGNS),
+    },
+    KeySpec {
+        name: "show_modifiers",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "color_modifiers",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "descriptive_key_names",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "translate_shifted_keys",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "lowercase_unshifted_letters",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "separate_by_max_keys",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "separate_by_space",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "separate_by_time",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "separate_by_enter",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "space_hide_marker",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "enter_hide_marker",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "combine_chords",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "combine_require_modifier",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "chord_hold_ms",
+        kind: KeyKind::Int,
+    },
+    KeySpec {
+        name: "deduplicate_repeated_bubbles",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "dedupe_between_bubbles",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "dedupe_letters",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "separation_gap_ms",
+        kind: KeyKind::Int,
+    },
+    KeySpec {
+        name: "separation_size",
+        kind: KeyKind::Int,
+    },
+    KeySpec {
+        name: "separator",
+        kind: KeyKind::Text,
+    },
+    KeySpec {
+        name: "combo_order",
+        kind: KeyKind::Choice(COMBO_ORDERS),
+    },
+    KeySpec {
+        name: "simulation_reset_on_update",
+        kind: KeyKind::Bool,
+    },
+    KeySpec {
+        name: "motion",
+        kind: KeyKind::Choice(MOTIONS),
+    },
+    KeySpec {
+        name: "free_float_velocity",
+        kind: KeyKind::Float,
+    },
+    KeySpec {
+        name: "free_float_direction",
+        kind: KeyKind::Choice(FLOAT_DIRECTIONS),
+    },
+    KeySpec {
+        name: "anchor_source",
+        kind: KeyKind::Choice(ANCHOR_SOURCES),
+    },
+    KeySpec {
+        name: "cursor_anchor_corner",
+        kind: KeyKind::Choice(CURSOR_CORNERS),
+    },
+    KeySpec {
+        name: "workspace_mode",
+        kind: KeyKind::Choice(WORKSPACE_MODES),
+    },
+    KeySpec {
+        name: "workspace_id",
+        kind: KeyKind::MaybeInt,
+    },
+    KeySpec {
+        name: "colors.background",
+        kind: KeyKind::Text,
+    },
+    KeySpec {
+        name: "colors.foreground",
+        kind: KeyKind::Text,
+    },
+    KeySpec {
+        name: "colors.key_background",
+        kind: KeyKind::Text,
+    },
+    KeySpec {
+        name: "colors.key_foreground",
+        kind: KeyKind::Text,
+    },
+    KeySpec {
+        name: "colors.modifier_background",
+        kind: KeyKind::Text,
+    },
+    KeySpec {
+        name: "colors.modifier_foreground",
+        kind: KeyKind::Text,
+    },
+];
+
+pub fn key_spec(name: &str) -> Option<&'static KeySpec> {
+    KEYS.iter().find(|spec| spec.name == name)
+}
+
+pub fn key_names() -> impl Iterator<Item = &'static str> {
+    KEYS.iter().map(|spec| spec.name)
+}
+
+#[derive(Debug, Error)]
+pub enum KeyError {
+    #[error("unknown config key {key:?}; valid keys: {valid}")]
+    Unknown { key: String, valid: String },
+    #[error("{key}: expected {expected}, got {value:?}")]
+    Invalid {
+        key: String,
+        expected: String,
+        value: String,
+    },
+    #[error("{key}: expected one of {choices}, got {value:?}")]
+    InvalidChoice {
+        key: String,
+        choices: String,
+        value: String,
+    },
+    #[error("{key}: {message}")]
+    Rejected { key: String, message: String },
+    #[error("cannot serialise config: {0}")]
+    Serialize(#[from] toml::ser::Error),
+}
+
+impl KeyError {
+    fn unknown(key: &str) -> Self {
+        Self::Unknown {
+            key: key.to_owned(),
+            valid: key_names().collect::<Vec<_>>().join(", "),
+        }
+    }
+}
+
+enum Parsed {
+    Set(toml::Value),
+    Remove,
+}
+
+fn unset(raw: &str) -> bool {
+    matches!(raw, "unset" | "none" | "null")
+}
+
+fn text_value(raw: &str) -> String {
+    match toml::from_str::<toml::Value>(&format!("v = {raw}")) {
+        Ok(toml::Value::Table(mut table)) if table.len() == 1 => match table.remove("v") {
+            Some(toml::Value::String(text)) => text,
+            _ => raw.to_owned(),
+        },
+        _ => raw.to_owned(),
+    }
+}
+
+fn parse_key_value(spec: &KeySpec, raw: &str) -> Result<Parsed, KeyError> {
+    let key = spec.name;
+    let invalid = |expected: &str| KeyError::Invalid {
+        key: key.to_owned(),
+        expected: expected.to_owned(),
+        value: raw.to_owned(),
+    };
+    match spec.kind {
+        KeyKind::Bool => raw
+            .parse::<bool>()
+            .map(|flag| Parsed::Set(toml::Value::Boolean(flag)))
+            .map_err(|_| invalid("true or false")),
+        KeyKind::Int => raw
+            .parse::<i64>()
+            .map(|number| Parsed::Set(toml::Value::Integer(number)))
+            .map_err(|_| invalid("an integer")),
+        KeyKind::Float => raw
+            .parse::<f64>()
+            .map(|number| Parsed::Set(toml::Value::Float(number)))
+            .map_err(|_| invalid("a number")),
+        KeyKind::Text => Ok(Parsed::Set(toml::Value::String(text_value(raw)))),
+        KeyKind::Choice(choices) => {
+            if choices.contains(&raw) {
+                Ok(Parsed::Set(toml::Value::String(raw.to_owned())))
+            } else {
+                Err(KeyError::InvalidChoice {
+                    key: key.to_owned(),
+                    choices: choices.join(" | "),
+                    value: raw.to_owned(),
+                })
+            }
+        }
+        KeyKind::MaybeFloat => {
+            if unset(raw) {
+                Ok(Parsed::Remove)
+            } else {
+                raw.parse::<f64>()
+                    .map(|number| Parsed::Set(toml::Value::Float(number)))
+                    .map_err(|_| invalid("a number or unset"))
+            }
+        }
+        KeyKind::MaybeInt => {
+            if unset(raw) {
+                Ok(Parsed::Remove)
+            } else {
+                raw.parse::<i64>()
+                    .map(|number| Parsed::Set(toml::Value::Integer(number)))
+                    .map_err(|_| invalid("an integer or unset"))
+            }
+        }
+    }
+}
+
+pub(crate) fn lookup<'a>(table: &'a toml::Value, key: &str) -> Option<&'a toml::Value> {
+    let mut current = table;
+    for part in key.split('.') {
+        current = current.as_table()?.get(part)?;
+    }
+    Some(current)
+}
+
+fn insert_at(table: &mut toml::Value, key: &str, value: toml::Value) {
+    let mut current = table;
+    let mut parts = key.split('.').peekable();
+    while let Some(part) = parts.next() {
+        let map = current
+            .as_table_mut()
+            .expect("a serialized config is a table");
+        if parts.peek().is_none() {
+            map.insert(part.to_owned(), value);
+            return;
+        }
+        current = map
+            .entry(part.to_owned())
+            .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+    }
+}
+
+fn remove_at(table: &mut toml::Value, key: &str) {
+    let mut current = table;
+    let mut parts = key.split('.').peekable();
+    while let Some(part) = parts.next() {
+        let Some(map) = current.as_table_mut() else {
+            return;
+        };
+        if parts.peek().is_none() {
+            map.remove(part);
+            return;
+        }
+        let Some(next) = map.get_mut(part) else {
+            return;
+        };
+        current = next;
+    }
+}
+
+fn render_value(value: &toml::Value) -> String {
+    match value {
+        toml::Value::String(text) => text.clone(),
+        toml::Value::Float(number) => format_float(*number),
+        toml::Value::Integer(number) => number.to_string(),
+        toml::Value::Boolean(flag) => flag.to_string(),
+        other => other.to_string(),
+    }
+}
+
+/// Config floats are `f32`; print the shortest `f32` form with a decimal
+/// point so the output parses back as a float rather than an integer.
+pub(crate) fn format_float(number: f64) -> String {
+    let short = number as f32;
+    let text = short.to_string();
+    if text.contains(['.', 'e', 'E']) {
+        text
+    } else {
+        format!("{text}.0")
+    }
 }
 
 #[cfg(test)]
@@ -993,5 +1464,140 @@ mod tests {
 
         assert!(loaded.deduplicate_repeated_bubbles);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn struct_fields(source: &str, name: &str) -> Vec<String> {
+        let start = source
+            .find(&format!("pub struct {name} {{"))
+            .unwrap_or_else(|| panic!("no struct {name}"));
+        let body = &source[start..];
+        let end = body.find("\n}").unwrap();
+        body[..end]
+            .lines()
+            .filter_map(|line| {
+                let rest = line.trim().strip_prefix("pub ")?;
+                rest.split_once(':')
+                    .map(|(field, _)| field.trim().to_owned())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_config_field_has_a_key() {
+        let source = include_str!("config.rs");
+        let mut missing = Vec::new();
+        for field in struct_fields(source, "Config") {
+            if field != "colors" && key_spec(&field).is_none() {
+                missing.push(field);
+            }
+        }
+        for field in struct_fields(source, "Colors") {
+            let key = format!("colors.{field}");
+            if key_spec(&key).is_none() {
+                missing.push(key);
+            }
+        }
+        assert!(missing.is_empty(), "config keys missing: {missing:?}");
+    }
+
+    fn sample(spec: &KeySpec) -> &'static str {
+        match spec.kind {
+            KeyKind::Bool => "true",
+            KeyKind::Int => "12",
+            KeyKind::Float => "1.5",
+            KeyKind::Text => "sample",
+            KeyKind::Choice(choices) => choices[0],
+            KeyKind::MaybeFloat => "2.5",
+            KeyKind::MaybeInt => "9",
+        }
+    }
+
+    #[test]
+    fn every_key_round_trips_through_set_get_and_the_parser() {
+        for spec in KEYS {
+            let mut config = Config::default();
+            config
+                .set_key(spec.name, sample(spec))
+                .unwrap_or_else(|err| panic!("{}: {err}", spec.name));
+            let got = config
+                .get_key(spec.name)
+                .unwrap()
+                .unwrap_or_else(|| panic!("{} is unset after set", spec.name));
+            assert_eq!(got, sample(spec), "{} did not round-trip", spec.name);
+
+            let text = toml::to_string_pretty(&config).unwrap();
+            let loaded: Config = toml::from_str(&text).unwrap();
+            assert_eq!(
+                loaded.get_key(spec.name).unwrap().as_deref(),
+                Some(sample(spec)),
+                "{} did not survive save and load",
+                spec.name
+            );
+        }
+    }
+
+    #[test]
+    fn optional_keys_can_be_unset() {
+        let mut config = Config {
+            width: Some(480.0),
+            spacing: Some(7.0),
+            ..Default::default()
+        };
+        config.set_key("width", "unset").unwrap();
+        config.set_key("spacing", "none").unwrap();
+        assert_eq!(config.width, None);
+        assert_eq!(config.spacing, None);
+        assert_eq!(config.get_key("width").unwrap(), None);
+        assert_eq!(config.get_key("spacing").unwrap(), None);
+    }
+
+    #[test]
+    fn unknown_keys_name_the_valid_keys() {
+        let err = Config::default().get_key("nope").unwrap_err();
+        let text = err.to_string();
+        assert!(text.contains("unknown config key \"nope\""), "{text}");
+        assert!(text.contains("anchor"), "{text}");
+        assert!(text.contains("colors.background"), "{text}");
+
+        let mut config = Config::default();
+        assert!(config.set_key("height ", "1.0").is_err());
+    }
+
+    #[test]
+    fn invalid_choices_name_the_valid_values() {
+        let mut config = Config::default();
+        let text = config.set_key("anchor", "middle").unwrap_err().to_string();
+        assert!(text.contains("top_left"), "{text}");
+        assert!(text.contains("bottom_right"), "{text}");
+    }
+
+    #[test]
+    fn out_of_range_values_are_rejected_by_the_parser() {
+        let mut config = Config::default();
+        assert!(config.set_key("max_keys", "-1").is_err());
+        assert!(config.set_key("opacity", "not-a-number").is_err());
+        assert!(config.set_key("workspace_mode", "everywhere").is_err());
+        assert_eq!(
+            config.max_keys, 8,
+            "a rejected value must not change the config"
+        );
+    }
+
+    #[test]
+    fn floats_print_with_a_decimal_point_so_they_reparse_as_floats() {
+        assert_eq!(format_float(20.0), "20.0");
+        assert_eq!(format_float(0.3), "0.3");
+        let mut config = Config::default();
+        config.set_key("font_size", &format_float(20.0)).unwrap();
+        assert_eq!(config.font_size, 20.0);
+    }
+
+    #[test]
+    fn text_values_accept_quoted_toml_strings() {
+        let mut config = Config::default();
+        config.set_key("separator", "\"·\"").unwrap();
+        assert_eq!(config.separator, "·");
+        config.set_key("separator", "·").unwrap();
+        assert_eq!(config.separator, "·");
     }
 }

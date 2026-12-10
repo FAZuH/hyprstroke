@@ -10,9 +10,9 @@ The split is the security boundary: the root daemon reads `/dev/input`, the clie
 | --- | --- |
 | Binaries and entry points | `Cargo.toml` `[[bin]]`, `src/main.rs`, `src/bin/hyprstroked.rs` |
 | Wire format, frame limit, socket path, owner uid | `src/proto.rs`; framing tests in `proto::tests` |
-| Service unit, socket permissions, hardening | `hyprstroked.service`, rendered by `src/install.rs` |
+| Service units, socket permissions, hardening | `hyprstroked.service` and the rendered user unit; `src/install.rs` |
 | Install and uninstall behavior | `hyprstroke install --help`; `tests/install.rs` |
-| Config keys and defaults | `config.example.toml`; `src/config.rs` |
+| Config keys and defaults | `config.example.toml`; `src/config.rs` (`KEYS` is the CLI registry) |
 | Headless UI verification | `scripts/verify/preflight.sh`, `scripts/verify/tap-control.sh` |
 | Code layout | `src/lib.rs` module declarations |
 
@@ -30,4 +30,4 @@ README and `docs/` in step with the code.
 
 ## Scope
 
-No autostart, audio, key logging, key injection RPC, or macOS/Windows daemon packaging. The root daemon does not read config, run commands, write logs, or inject input.
+No audio, key logging, key injection RPC, or macOS/Windows daemon packaging. The root daemon does not read config, run commands, write logs, or inject input. The only autostart is the user unit that starts the overlay client at login; the root daemon is a system unit.
