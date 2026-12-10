@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/hyprstroke.svg" alt="hyprstroke logo" width="128" />
+
 # hyprstroke
 
 **A highly configurable keystroke visualizer for Wayland, drawn by a Rune overlay.**
