@@ -1,7 +1,4 @@
 //! Contract tests for the agent-facing text (README, docs, `.agents/skills`).
-//!
-//! Each test replaces a prose claim that would otherwise drift silently:
-//! links, config keys and defaults, shell snippets, test targets and proto states.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -19,7 +16,6 @@ fn read(rel: &str) -> String {
         .unwrap_or_else(|err| panic!("read {rel}: {err}"))
 }
 
-/// Every markdown file that instructs or informs an agent working in this repo.
 fn markdown_files() -> Vec<PathBuf> {
     let mut files = vec![root().join("README.md")];
     for dir in ["docs", ".agents/skills"] {
@@ -121,7 +117,6 @@ fn link_targets(text: &str) -> Vec<String> {
     targets
 }
 
-/// Field names of `pub struct <name>` in `src/config.rs`.
 fn config_fields(struct_name: &str) -> Vec<String> {
     let source = read("src/config.rs");
     let start = source
@@ -320,7 +315,6 @@ fn documented_cargo_test_targets_exist() {
     );
 }
 
-/// Proto-state names accepted by `proto_state_from_str` in `src/settings.rs`.
 fn proto_states() -> BTreeSet<String> {
     let source = read("src/settings.rs");
     let start = source.find("fn proto_state_from_str").unwrap();
@@ -446,8 +440,6 @@ fn collect_files(dir: &Path, extension: &str, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Every shell script in the repo must at least parse. Markdown blocks were
-/// already checked; the scripts themselves were not.
 #[test]
 fn shell_scripts_parse() {
     if !has_bash() {
@@ -472,9 +464,8 @@ fn shell_scripts_parse() {
     assert!(failures.is_empty(), "shell syntax errors:\n{}", failures.join("\n"));
 }
 
-/// dev.sh is synced project-sync tooling; it must not reference files this
-/// repo does not have (a demo tape, a diagrams dir, another binary). A
-/// re-sync that brings such references back fails here.
+/// dev.sh is synced project-sync tooling: a re-sync can bring back references
+/// to files this repo does not have.
 #[test]
 fn dev_sh_references_exist_in_this_repo() {
     let text = read("dev.sh");
@@ -511,9 +502,6 @@ fn dev_sh_references_exist_in_this_repo() {
     );
 }
 
-/// Markdown must describe this repo, not the template it was synced from:
-/// no `crates/<member>/` workspace layout (this is a single crate) and no
-/// named `.sh` file that does not exist here.
 #[test]
 fn markdown_describes_only_this_repo() {
     let mut problems = Vec::new();
