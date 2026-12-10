@@ -31,7 +31,7 @@ use workspace::ActiveWorkspace;
 const CONFIG_POLL: Duration = Duration::from_millis(250);
 const WORKSPACE_POLL: Duration = Duration::from_millis(100);
 
-const SHORT_HELP: &str = "usage: hyprstroke [settings|install]\n  settings  open the settings UI\n  install   install or remove the app (see `hyprstroke install --help`)\n  --help    show this help\n";
+const SHORT_HELP: &str = "usage: hyprstroke [settings|tray|install]\n  settings  open the settings UI\n  tray      run the system tray menu\n  install   install or remove the app (see `hyprstroke install --help`)\n  --help    show this help\n";
 
 const VALUE_FLAGS: &[&str] = &[
     "--snap-on-patch",
@@ -94,6 +94,7 @@ fn runs_settings(args: &[String]) -> bool {
 enum StartupAction {
     Help,
     Settings,
+    Tray,
     Install,
     Overlay,
 }
@@ -105,11 +106,17 @@ fn install_requested(args: &[String]) -> bool {
     )
 }
 
+fn tray_requested(args: &[String]) -> bool {
+    matches!(args.first().map(String::as_str), Some("tray"))
+}
+
 fn startup_action(args: &[String]) -> StartupAction {
     if install_requested(args) {
         StartupAction::Install
     } else if short_help_requested(args) {
         StartupAction::Help
+    } else if tray_requested(args) {
+        StartupAction::Tray
     } else if runs_settings(args) {
         StartupAction::Settings
     } else {
@@ -394,6 +401,9 @@ fn main() {
     if action == StartupAction::Settings {
         run_settings();
         return;
+    }
+    if action == StartupAction::Tray {
+        std::process::exit(hyprstroke::tray::run());
     }
 
     let cfg = Config::load_or_default();
@@ -680,7 +690,24 @@ mod tests {
         assert!(!runs_settings(&args(&["--help"])));
         assert_eq!(
             SHORT_HELP,
-            "usage: hyprstroke [settings|install]\n  settings  open the settings UI\n  install   install or remove the app (see `hyprstroke install --help`)\n  --help    show this help\n"
+            "usage: hyprstroke [settings|tray|install]\n  settings  open the settings UI\n  tray      run the system tray menu\n  install   install or remove the app (see `hyprstroke install --help`)\n  --help    show this help\n"
+        );
+    }
+
+    #[test]
+    fn tray_subcommand_is_recognized() {
+        assert_eq!(startup_action(&args(&["tray"])), StartupAction::Tray);
+        assert_eq!(
+            startup_action(&args(&["tray", "--help"])),
+            StartupAction::Help
+        );
+        assert_eq!(
+            startup_action(&args(&["install", "tray"])),
+            StartupAction::Install
+        );
+        assert_eq!(
+            startup_action(&args(&["--script", "tray"])),
+            StartupAction::Overlay
         );
     }
 

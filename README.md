@@ -76,6 +76,12 @@ Open the settings window:
 hyprstroke settings
 ```
 
+Run the system tray menu (needs a StatusNotifierItem host such as waybar):
+
+```sh
+hyprstroke tray
+```
+
 `hyprstroke --help` prints the short summary; a standalone `--help` or `-h` wins over
 other arguments. The overlay also accepts Rune's headless tooling flags (`--snap`,
 `--tree`, `--trace`, and others).

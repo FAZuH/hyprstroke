@@ -7,4 +7,5 @@ pub mod proto;
 pub mod settings;
 pub mod sizing;
 pub mod state;
+pub mod tray;
 pub mod view;
