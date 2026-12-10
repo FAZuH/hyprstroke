@@ -1,6 +1,6 @@
 [package]
 name = "hyprstroke"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "A highly configurable keystroke visualizer for Wayland, with a Rune UI"
 license = "MIT"
