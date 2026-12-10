@@ -4,7 +4,7 @@
 
 # hyprstroke
 
-**A highly configurable keystroke visualizer for Wayland, drawn by a Rune overlay.**
+**A highly configurable keystroke visualizer for Wayland.**
 
 </div>
 
