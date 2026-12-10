@@ -16,26 +16,25 @@
 
 Requires Rust, a Wayland compositor, and Hyprland for the workspace and cursor features.
 
-Build both binaries and run the installer:
+Install:
 
 ```sh
 cargo build --release
 ./target/release/hyprstroke install
 ```
 
-The installer places the client under `$XDG_BIN_HOME` (or `~/.local/bin`), the
-desktop entry and icon under `$XDG_DATA_HOME`, a default `config.toml` under
-`$XDG_CONFIG_HOME/hyprstroke/`, and the daemon and systemd unit under
-`/usr/local/bin` and `/etc/systemd/system`. It creates the `hyprstroke` system
-group, adds your user to it, and asks for sudo once. It records what it placed in
-`$XDG_DATA_HOME/hyprstroke/install.toml`.
+It asks for sudo once and creates the `hyprstroke` group. Log out and back in
+afterwards, or run `newgrp hyprstroke`.
 
-Log out and back in so your session joins the group, or run `newgrp hyprstroke`.
+Uninstall:
 
-`hyprstroke uninstall` (alias for `hyprstroke install --uninstall`) reverses it.
-It keeps the config unless you pass `--purge`, and always keeps the presets
-directory. Run `hyprstroke install --help` or `hyprstroke uninstall --help` for
-`--dry-run`, `--no-service`, `--purge` and the rest.
+```sh
+hyprstroke uninstall          # keeps your config and presets
+hyprstroke uninstall --purge  # also removes the config
+```
+
+`hyprstroke install --help` and `hyprstroke uninstall --help` list the remaining
+options.
 
 <details>
 <summary>Manual install</summary>

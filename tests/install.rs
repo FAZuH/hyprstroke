@@ -117,16 +117,9 @@ fn parse_defaults_to_the_standard_system_dirs() {
 }
 
 #[test]
-fn parse_accepts_uninstall_as_a_command_and_a_flag() {
+fn parse_accepts_uninstall_as_a_command() {
     assert_eq!(
         install::parse(&args(&["uninstall"])).unwrap().unwrap().mode,
-        Mode::Uninstall
-    );
-    assert_eq!(
-        install::parse(&args(&["install", "--uninstall"]))
-            .unwrap()
-            .unwrap()
-            .mode,
         Mode::Uninstall
     );
 }
@@ -170,10 +163,6 @@ fn help_follows_the_selected_mode() {
         install::help(&args(&["uninstall"])),
         install::UNINSTALL_HELP
     );
-    assert_eq!(
-        install::help(&args(&["install", "--uninstall"])),
-        install::UNINSTALL_HELP
-    );
     assert!(install::UNINSTALL_HELP.starts_with("usage: hyprstroke uninstall"));
     assert!(install::UNINSTALL_HELP.contains("--purge"));
     assert!(!install::HELP.contains("--purge"));
@@ -182,6 +171,7 @@ fn help_follows_the_selected_mode() {
 #[test]
 fn parse_rejects_unknown_options_and_missing_values() {
     assert!(install::parse(&args(&["install", "--wat"])).is_err());
+    assert!(install::parse(&args(&["install", "--uninstall"])).is_err());
     assert!(install::parse(&args(&["install", "--bin-dir"])).is_err());
     assert!(install::parse(&args(&["install", "--bin-dir="])).is_err());
     assert!(install::parse(&args(&["frobnicate"])).is_err());

@@ -25,7 +25,7 @@ pub const SERVICE_GROUP: &str = "hyprstroke";
 pub const DEFAULT_DAEMON_DIR: &str = "/usr/local/bin";
 pub const DEFAULT_UNIT_DIR: &str = "/etc/systemd/system";
 pub const UNIT_MARKER: &str =
-    "# Installed by `hyprstroke install`; remove with `hyprstroke install --uninstall`.";
+    "# Installed by `hyprstroke install`; remove with `hyprstroke uninstall`.";
 pub const MANIFEST_VERSION: u32 = 1;
 
 const UNIT_TEMPLATE: &str = include_str!("../hyprstroked.service");
@@ -44,7 +44,6 @@ Options:
   --daemon-dir DIR   daemon directory (default: /usr/local/bin)
   --unit-dir DIR     systemd unit directory (default: /etc/systemd/system)
   --no-service       install only the client, desktop entry, icon and config
-  --uninstall        remove what install placed (the config is kept)
   --dry-run          print the actions without changing anything
   --force            overwrite files this command did not install
   -h, --help         show this help
@@ -52,7 +51,6 @@ Options:
 
 pub const UNINSTALL_HELP: &str = "\
 usage: hyprstroke uninstall [OPTIONS]
-       hyprstroke install --uninstall [OPTIONS]
 
 Remove the client, desktop entry, icon, daemon and systemd unit that install
 placed. The config file is kept unless --purge is given; presets are always
@@ -153,7 +151,7 @@ fn walk(args: &[String]) -> Result<Parsed, String> {
     let Some(command) = args.first() else {
         return Ok(Parsed::Help(Mode::Install));
     };
-    let mut mode = match command.as_str() {
+    let mode = match command.as_str() {
         "install" => Mode::Install,
         "uninstall" => Mode::Uninstall,
         other => return Err(format!("unknown command {other:?}")),
@@ -167,7 +165,6 @@ fn walk(args: &[String]) -> Result<Parsed, String> {
         };
         match flag {
             "-h" | "--help" => return Ok(Parsed::Help(mode)),
-            "--uninstall" => mode = Mode::Uninstall,
             "--purge" => options.purge = true,
             "--no-service" => options.no_service = true,
             "--dry-run" => options.dry_run = true,
