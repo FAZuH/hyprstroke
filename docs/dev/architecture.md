@@ -2,59 +2,33 @@
 
 hyprstroke is a two-process keystroke visualizer for Wayland/Hyprland. A minimal root daemon reads keyboard events with `rdev` over libinput and sends them to an unprivileged client over an authenticated Unix socket. The client draws an always-on-top, click-through overlay with [Rune](https://github.com/anomalyco/rune).
 
-Your user is not added to the `input` group. The root daemon reads `/dev/input` devices; the client never opens them.
+The split is the security boundary: the root daemon reads `/dev/input`, the client never does, and the user is not added to the `input` group. The daemon rejects peers whose uid is not `OWNER_UID`. Keys stay in memory; nothing is written to disk.
 
-## Binaries
+## Where the facts live
 
-| Binary | Runs as | Role |
-| --- | --- | --- |
-| `hyprstroked` | root | Reads key events, translates key codes, writes framed events to the socket |
-| `hyprstroke` | your user | Connects to the socket and feeds key presses into a windowless Rune overlay |
-
-## Wire protocol
-
-The wire format lives only in `src/proto.rs`: `postcard`-encoded `Event::KeyPress` and `Event::KeyRelease` frames with a 4-byte little-endian length prefix.
-
-The daemon rejects peers whose uid is not `OWNER_UID` (`1000`, the first user's uid on most systems), checked with `tokio::net::UnixStream::peer_cred()`. Keys stay in memory; nothing is written to disk.
-
-## Socket and service unit
-
-`hyprstroked.service` runs the daemon as `root:hyprstroke` (`User=root`, `Group=hyprstroke`) from `/usr/local/bin/hyprstroked`. `RuntimeDirectory=hyprstroke` with mode `2750` creates `/run/hyprstroke` owned `root:hyprstroke` with the setgid bit. The daemon creates `/run/hyprstroke/hyprstroke.sock` with mode `0620`, so the socket is `root:hyprstroke` and members of that group can connect. The peer-uid check is the access boundary, not file permissions alone.
-
-`hyprstroke install` renders the unit from `hyprstroked.service`: it writes the daemon path into `ExecStart` and the group name into `Group`, then installs the unit to `/etc/systemd/system/hyprstroked.service`. It creates the `hyprstroke` system group, adds the invoking user to it, and enables and restarts the service. It asks for sudo once per run.
-
-The unit uses `Type=exec` and these hardening settings: `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `ProtectKernelTunables`, `ProtectControlGroups`, `RestrictNamespaces`, `LockPersonality`, and `CapabilityBoundingSet=CAP_DAC_READ_SEARCH`.
-
-The installer records what it placed in `$XDG_DATA_HOME/hyprstroke/install.toml`. Uninstall reads that manifest, disables the service, and removes the recorded files. It keeps the config file unless `--purge` is given, and never touches the presets directory. It deletes the `hyprstroke` group with `groupdel` when the unit is in `/etc/systemd/system` and no member remains; otherwise it prints the members that keep it.
-
-## Code layout
-
-| Path | Contents |
+| Question | Source of truth |
 | --- | --- |
-| `src/main.rs` | client entry point and CLI flags |
-| `src/bin/hyprstroked.rs` | root daemon: rdev capture, socket, broadcast to clients |
-| `src/install.rs` | `install` and `uninstall` command: XDG files, daemon and unit, install manifest |
-| `src/config.rs` | TOML config schema, defaults, aliases |
-| `src/proto.rs` | wire events, socket path, owner uid |
-| `src/state.rs` | chord, hold and expiry state machine |
-| `src/view.rs` | Rune overlay rendering |
-| `src/settings.rs` | settings window |
-| `src/sizing.rs` | surface size derivation |
-| `src/key.rs` | key code to label mapping |
-| `src/presets.rs` | built-in and user presets |
-| `src/cursor.rs` | pointer tracking for cursor anchoring |
-| `src/workspace.rs` | Hyprland workspace polling |
+| Binaries and entry points | `Cargo.toml` `[[bin]]`, `src/main.rs`, `src/bin/hyprstroked.rs` |
+| Wire format, frame limit, socket path, owner uid | `src/proto.rs`; framing tests in `proto::tests` |
+| Service units, socket permissions, hardening | `hyprstroked.service` and the rendered user unit; `src/install.rs` |
+| Install and uninstall behavior | `hyprstroke install --help`; `tests/install.rs` |
+| Config keys and defaults | `config.example.toml`; `src/config.rs` (`KEYS` is the CLI registry) |
+| Tray menu and lifecycle | `src/tray.rs`, started by the overlay path in `src/main.rs` |
+| Headless UI verification | `scripts/verify/preflight.sh`, `scripts/verify/tap-control.sh` |
+| Code layout | `src/lib.rs` module declarations |
 
 ## Build and test
 
 ```sh
-cargo fmt -- --check
-cargo test
+./dev.sh verify   # fmt check, clippy -D warnings, every test
 cargo build --release
 ```
 
-The test suite covers the config, the state machine, chords, dedup, state ids, the UI, and formal properties of the state machine and codec (`tests/formal_state.rs`, proptest).
+The test suite covers the config, the state machine, chords, dedup, state ids, the
+UI, the installer, and formal properties of the state machine and codec
+(`tests/formal_state.rs`, proptest). `tests/agent_docs.rs` keeps this page, the
+README and `docs/` in step with the code.
 
 ## Scope
 
-No autostart, audio, key logging, key injection RPC, or macOS/Windows daemon packaging. The root daemon does not read config, run commands, write logs, or inject input.
+No audio, key logging, key injection RPC, or macOS/Windows daemon packaging. The root daemon does not read config, run commands, write logs, or inject input. The only autostart is the user unit that starts the overlay client at login; the root daemon is a system unit. The tray runs inside the overlay process, so quitting one stops both.

@@ -66,9 +66,10 @@ A visible commit can also declare a breaking change. Add `!` after the type,
 or add a `BREAKING CHANGE:` footer to the body. The changelog then shows the
 entry under a "Breaking Changes" section.
 
-Workspace members (crates) are bumped independently. The CI detects changed
-members by file path under `crates/<member>/`, not by commit scope. Commit
-scope is a human-readable convention. It has no effect on the bump logic.
+Members are bumped independently; changed members are detected by file path,
+not by commit scope. This repo is a single crate (`hyprstroke`), so its bump
+is the repo bump. Commit scope is a human-readable convention with no effect
+on the bump logic.
 
 ## Per-repo changelog mode
 
@@ -94,7 +95,7 @@ it never shows a previous release's notes. Add and populate a
 `## [Unreleased]` section during development so the preview and release body
 carry the real entries.
 
-The file is project-local. `sync.sh` never ships it, and never pulls it.
+The file is project-local: sync tooling never ships it and never pulls it.
 
 ## PR-level overrides (auto mode only)
 
@@ -108,8 +109,7 @@ sections.
 
 ```
 ## Bump
-natmap: minor
-auto-discover: patch
+hyprstroke: minor
 ```
 
 Each line sets one member's bump type. The format is

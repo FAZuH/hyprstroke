@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/hyprstroke.svg" alt="hyprstroke logo" width="128" />
+
 # hyprstroke
 
 **A highly configurable keystroke visualizer for Wayland, drawn by a Rune overlay.**
@@ -16,20 +18,29 @@
 
 Requires Rust, a Wayland compositor, and Hyprland for the workspace and cursor features.
 
-Build both binaries and run the installer:
+Install:
 
 ```sh
 cargo build --release
 ./target/release/hyprstroke install
 ```
 
-The installer copies the client to `$XDG_BIN_HOME`, or to `~/.local/bin` when that variable is not set. It writes a desktop entry for the settings window and an icon under `$XDG_DATA_HOME`. It writes `config.toml` to `$XDG_CONFIG_HOME/hyprstroke/` if the file does not exist.
+It asks for sudo once and creates the `hyprstroke` group. Log out and back in
+afterwards, or run `newgrp hyprstroke`.
 
-It also installs `hyprstroked` to `/usr/local/bin` and the systemd unit to `/etc/systemd/system`. It creates the `hyprstroke` system group, adds your user to it, and asks for sudo once. It records what it placed in `$XDG_DATA_HOME/hyprstroke/install.toml`.
+Install also writes and enables a systemd user unit
+(`~/.config/systemd/user/hyprstroke.service`) so the overlay starts at login.
+Pass `--no-start` to write the unit without enabling it.
 
-After the first install, log out and back in so your session joins the `hyprstroke` group. To skip the logout, run `newgrp hyprstroke`.
+Uninstall:
 
-`hyprstroke uninstall` is an alias for `hyprstroke install --uninstall`. Uninstall disables the service and removes what install placed. It keeps the config file unless you pass `--purge`, and always keeps the presets directory. It removes the `hyprstroke` group when it is empty, or names the members that still use it. `hyprstroke install --help` and `hyprstroke uninstall --help` list the options for each command, including `--dry-run`, `--no-service` and `--purge`.
+```sh
+hyprstroke uninstall          # keeps your config and presets
+hyprstroke uninstall --purge  # also removes the config
+```
+
+`hyprstroke install --help` and `hyprstroke uninstall --help` list the remaining
+options.
 
 <details>
 <summary>Manual install</summary>
@@ -42,7 +53,8 @@ sudo install -Dm755 target/release/hyprstroke  /usr/local/bin/hyprstroke
 sudo install -Dm755 target/release/hyprstroked /usr/local/bin/hyprstroked
 ```
 
-The root daemon reads `/dev/input`, so your user never joins the `input` group. It reaches the socket through the `hyprstroke` group. Install the systemd unit:
+The root daemon reads `/dev/input`, so your user never joins the `input` group.
+It reaches the socket through the `hyprstroke` group. Install the systemd unit:
 
 ```sh
 sudo groupadd --system hyprstroke
@@ -52,7 +64,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now hyprstroked.service
 ```
 
-Log out and back in after the group change. See [Architecture](docs/dev/architecture.md) for what the unit sets up.
+Log out and back in after the group change. See [Architecture](docs/dev/architecture.md) for the trust boundary.
 
 </details>
 
@@ -70,15 +82,32 @@ Open the settings window:
 hyprstroke settings
 ```
 
-`hyprstroke --help` prints a short usage summary. A standalone `--help` or `-h` wins over other arguments, so `hyprstroke settings --help` also prints the short summary. The overlay also accepts Rune's headless tooling flags (`--snap`, `--tree`, `--trace`, and others); a help token used as a flag value, such as `--script --help`, does not trigger the short summary.
+The overlay also starts a system tray (needs a StatusNotifierItem host such as
+waybar). `hyprstroke tray` starts the overlay service.
 
-Configuration lives in `~/.config/hyprstroke/config.toml`. Copy `config.example.toml` to start; every key is optional. The settings window writes the same file.
+`hyprstroke --help` prints the short summary; a standalone `--help` or `-h` wins over
+other arguments. The overlay also accepts Rune's headless tooling flags (`--snap`,
+`--tree`, `--trace`, and others).
+
+Configuration lives in `~/.config/hyprstroke/config.toml`. Copy `config.example.toml`
+to start; every key is optional. The settings window writes the same file.
+
+Read and write it from a script:
+
+```sh
+hyprstroke config get anchor
+hyprstroke config set anchor top_left
+hyprstroke config list          # every key with its effective value
+hyprstroke config list --json
+hyprstroke config dump          # the effective config as TOML
+```
 
 ## Docs
 
 - [Configuration](docs/configuration.md): every `config.toml` key, chords, punctuation names
 - [Settings window](docs/settings.md): panes, status card, presets
-- [Architecture](docs/dev/architecture.md): daemon and client, wire protocol, service unit, code layout, scope
+- [Architecture](docs/dev/architecture.md): daemon and client, trust boundary, where each fact lives
+- [Commit and changelog](docs/dev/commit-changelog.md): commit format and release notes
 
 ## License
 

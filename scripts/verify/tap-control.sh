@@ -21,6 +21,20 @@ mkdir -p "$XDG_CONFIG_HOME/hyprstroke"
 CONFIG="$XDG_CONFIG_HOME/hyprstroke/config.toml"
 cp "$CONFIG" "$EVIDENCE/config-before.toml"
 
+# The settings binary edits whatever config dir it resolves. The drive above is
+# isolated, but a bug (or a test linked without cfg(test)) can still write the
+# real config, so fail the run if its hash moved.
+REAL_CONFIG="${HOME}/.config/hyprstroke/config.toml"
+config_hash() { if [ -f "$1" ]; then sha256sum "$1" | cut -d' ' -f1; else echo none; fi; }
+real_before=$(config_hash "$REAL_CONFIG")
+check_real_config() {
+  if [ "$(config_hash "$REAL_CONFIG")" != "$real_before" ]; then
+    echo "CONFIG CHANGED: a drive wrote the real $REAL_CONFIG" >&2
+    return 1
+  fi
+}
+trap 'check_real_config || exit 1' EXIT
+
 script="$EVIDENCE/script.json"
 echo '[]' >"$script"
 t=0.2

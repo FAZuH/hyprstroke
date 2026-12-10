@@ -31,7 +31,7 @@ use workspace::ActiveWorkspace;
 const CONFIG_POLL: Duration = Duration::from_millis(250);
 const WORKSPACE_POLL: Duration = Duration::from_millis(100);
 
-const SHORT_HELP: &str = "usage: hyprstroke [settings|install]\n  settings  open the settings UI\n  install   install or remove the app (see `hyprstroke install --help`)\n  --help    show this help\n";
+const SHORT_HELP: &str = "usage: hyprstroke [settings|config|tray|install]\n  settings  open the settings UI\n  config    read or write config.toml (see `hyprstroke config --help`)\n  tray      start the overlay and its tray\n  install   install or remove the app (see `hyprstroke install --help`)\n  --help    show this help\n";
 
 const VALUE_FLAGS: &[&str] = &[
     "--snap-on-patch",
@@ -94,6 +94,8 @@ fn runs_settings(args: &[String]) -> bool {
 enum StartupAction {
     Help,
     Settings,
+    Config,
+    Tray,
     Install,
     Overlay,
 }
@@ -105,11 +107,23 @@ fn install_requested(args: &[String]) -> bool {
     )
 }
 
+fn config_requested(args: &[String]) -> bool {
+    args.first().map(String::as_str) == Some("config")
+}
+
+fn tray_requested(args: &[String]) -> bool {
+    matches!(args.first().map(String::as_str), Some("tray"))
+}
+
 fn startup_action(args: &[String]) -> StartupAction {
     if install_requested(args) {
         StartupAction::Install
+    } else if config_requested(args) {
+        StartupAction::Config
     } else if short_help_requested(args) {
         StartupAction::Help
+    } else if tray_requested(args) {
+        StartupAction::Tray
     } else if runs_settings(args) {
         StartupAction::Settings
     } else {
@@ -142,6 +156,32 @@ fn run_install(args: &[String]) -> i32 {
         }
         Err(err) => {
             eprintln!("hyprstroke install: {err}");
+            1
+        }
+    }
+}
+
+fn run_tray() -> i32 {
+    hyprstroke::tray::start_service()
+}
+
+fn run_config(args: &[String]) -> i32 {
+    let command = match hyprstroke::config_cli::parse(args) {
+        Ok(Some(command)) => command,
+        Ok(None) => {
+            print!("{}", hyprstroke::config_cli::HELP);
+            return 0;
+        }
+        Err(err) => {
+            eprintln!("hyprstroke config: {err}");
+            return 1;
+        }
+    };
+    let mut out = std::io::stdout();
+    match hyprstroke::config_cli::execute(&command, &Config::path(), &mut out) {
+        Ok(()) => 0,
+        Err(err) => {
+            eprintln!("hyprstroke config: {err}");
             1
         }
     }
@@ -315,7 +355,11 @@ fn visibility(
     }
 }
 
-fn spawn_workspace_watcher(handle: OverlayHandle<State>, shared: Arc<RwLock<Config>>) {
+fn spawn_workspace_watcher(
+    handle: OverlayHandle<State>,
+    shared: Arc<RwLock<Config>>,
+    hidden: Arc<AtomicBool>,
+) {
     std::thread::spawn(move || {
         let cfg_guard = shared.read().unwrap_or_else(|e| e.into_inner());
         let (mut mode, mut id) = (cfg_guard.workspace_mode, cfg_guard.workspace_id);
@@ -324,7 +368,8 @@ fn spawn_workspace_watcher(handle: OverlayHandle<State>, shared: Arc<RwLock<Conf
         let active = workspace::active_workspace();
         let mut followed = active.as_ref().map(|ws| ws.id);
         let mut last_visible: Option<bool> = None;
-        let mut apply = |visible: bool| {
+        let mut apply = |visible: bool, hidden: bool| {
+            let visible = visible && !hidden;
             if last_visible != Some(visible) {
                 if visible {
                     handle.show();
@@ -334,7 +379,10 @@ fn spawn_workspace_watcher(handle: OverlayHandle<State>, shared: Arc<RwLock<Conf
                 last_visible = Some(visible);
             }
         };
-        apply(visibility(&mode, id, active, followed));
+        apply(
+            visibility(&mode, id, active, followed),
+            hidden.load(Ordering::Relaxed),
+        );
 
         loop {
             std::thread::sleep(WORKSPACE_POLL);
@@ -356,7 +404,10 @@ fn spawn_workspace_watcher(handle: OverlayHandle<State>, shared: Arc<RwLock<Conf
             if matches!(&mode, WorkspaceMode::FollowCurrent) && followed.is_none() {
                 followed = active.as_ref().map(|ws| ws.id);
             }
-            apply(visibility(&mode, id, active, followed));
+            apply(
+                visibility(&mode, id, active, followed),
+                hidden.load(Ordering::Relaxed),
+            );
         }
     });
 }
@@ -391,9 +442,15 @@ fn main() {
     if action == StartupAction::Install {
         std::process::exit(run_install(&args));
     }
+    if action == StartupAction::Config {
+        std::process::exit(run_config(&args));
+    }
     if action == StartupAction::Settings {
         run_settings();
         return;
+    }
+    if action == StartupAction::Tray {
+        std::process::exit(run_tray());
     }
 
     let cfg = Config::load_or_default();
@@ -433,7 +490,21 @@ fn main() {
         Arc::clone(&cursor_started),
         Arc::clone(&shared_cfg),
     );
-    spawn_workspace_watcher(handle.clone(), shared_cfg);
+    let hidden = Arc::new(AtomicBool::new(false));
+    spawn_workspace_watcher(handle.clone(), shared_cfg, Arc::clone(&hidden));
+    std::thread::spawn(move || {
+        let runtime = match tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        {
+            Ok(runtime) => runtime,
+            Err(err) => {
+                eprintln!("hyprstroke tray: could not start the async runtime: {err}");
+                return;
+            }
+        };
+        runtime.block_on(hyprstroke::tray::serve(hidden));
+    });
     if use_cursor {
         spawn_cursor_poller(handle, &cursor_started);
     }
@@ -680,8 +751,44 @@ mod tests {
         assert!(!runs_settings(&args(&["--help"])));
         assert_eq!(
             SHORT_HELP,
-            "usage: hyprstroke [settings|install]\n  settings  open the settings UI\n  install   install or remove the app (see `hyprstroke install --help`)\n  --help    show this help\n"
+            "usage: hyprstroke [settings|config|tray|install]\n  settings  open the settings UI\n  config    read or write config.toml (see `hyprstroke config --help`)\n  tray      start the overlay and its tray\n  install   install or remove the app (see `hyprstroke install --help`)\n  --help    show this help\n"
         );
+    }
+
+    #[test]
+    fn tray_subcommand_is_recognized() {
+        assert_eq!(startup_action(&args(&["tray"])), StartupAction::Tray);
+        assert_eq!(
+            startup_action(&args(&["tray", "--help"])),
+            StartupAction::Help
+        );
+        assert_eq!(
+            startup_action(&args(&["install", "tray"])),
+            StartupAction::Install
+        );
+        assert_eq!(
+            startup_action(&args(&["--script", "tray"])),
+            StartupAction::Overlay
+        );
+    }
+
+    #[test]
+    fn config_subcommand_takes_precedence_over_help_and_settings() {
+        assert_eq!(
+            startup_action(&args(&["config", "--help"])),
+            StartupAction::Config
+        );
+        assert_eq!(
+            startup_action(&args(&["config", "get", "anchor"])),
+            StartupAction::Config
+        );
+        assert_eq!(
+            startup_action(&args(&["config", "list", "--json"])),
+            StartupAction::Config
+        );
+        assert!(!config_requested(&args(&["--script", "config"])));
+        assert!(!config_requested(&args(&["--help"])));
+        assert!(!config_requested(&args(&[])));
     }
 
     #[test]

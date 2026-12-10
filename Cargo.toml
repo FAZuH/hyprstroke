@@ -15,6 +15,7 @@ path = "src/bin/hyprstroked.rs"
 
 [dev-dependencies]
 proptest = "1"
+toml = "1"
 
 [dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "3d037b49e459cd45d9438a46d50be3b20d53542a", default-features = false, features = ["embedded-fonts"] }
@@ -23,6 +24,8 @@ rune-theme-opencode = { git = "https://github.com/anomalyco/rune", rev = "3d037b
 serde = { version = "1", features = ["derive"] }
 toml = "1"
 dirs = "6"
+# StatusNotifierItem tray for `hyprstroke tray`: pure Rust over D-Bus, no GTK.
+ksni = "0.3"
 libc = "0.2"
 thiserror = "2"
 

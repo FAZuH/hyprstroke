@@ -63,41 +63,20 @@ First run compiles proptest; later runs finish in under a second.
 
 ## Falsifiability evidence
 
-Every property was run against a seeded break of the code it guards, then the
-file was restored from a backup and the harness re-ran green. Restored hashes
-matched the backups.
+A property is trusted only after a seeded break of the code it guards makes it
+fail. When you change a property, re-seed a break, confirm the test fails, then
+restore the code and confirm it passes again. Keep no hash or commit record:
+`cargo test --test formal_state` is the record, and it cannot go stale.
 
-| Property | Seeded break | Result |
-| --- | --- | --- |
-| P1 | `next_id` never advances | `state_invariants_hold_for_arbitrary_event_sequences` FAILED |
-| P2 | every fed label cleared | `state_invariants_hold_for_arbitrary_event_sequences` FAILED |
-| P3 | release no longer removes the held entry | `releases_leave_no_stale_held_keys` FAILED |
-| P4 | held-key dedupe removed | `repeat_press_of_a_held_modifier_adds_no_bubble` FAILED |
-| P5 | held labels joined without `+` | `chord_label_is_the_join_of_held_keys_in_press_order` FAILED |
-| C1 | decode drops the payload's last byte | `codec_roundtrips_arbitrary_events` FAILED |
-| C2 | decode indexes byte 5 before checking the length | `codec_survives_arbitrary_bytes` FAILED |
+## Covered code
 
-The first round exposed two weak assertions, not a code bug: the P4 check
-counted bubbles only (a duplicated held entry mutates the same bubble's label),
-and the C2 byte generator almost never produced a 4-byte frame. Both were
-strengthened (P4 compares ids and labels; C2 tries every short prefix and an
-over-claiming length prefix) and both then caught their break.
+- `src/state.rs` (`State::feed`, `State::apply_event`, `State::held_label`)
+- `src/proto.rs` (`encode`, `decode`, `read_frame`)
+- Harness: `tests/formal_state.rs`
 
-Run date: 2026-12-08.
-
-## Coverage record
-
-- Covered code: `src/state.rs` (`State::feed`, `State::apply_event`,
-  `State::held_label`) and `src/proto.rs` (`encode`, `decode`, `read_frame`).
-- Harness: `tests/formal_state.rs`.
-- Sync commit: `9504599`.
-- File hashes at last sync (sha256):
-  - `src/state.rs` `dba76b3bded9806953c13e6932899894d256c181300e713c9e42f1bad6c48d1a`
-  - `src/proto.rs` `31b84055c32ca7a7ed79381ae0a6f340d413abc8b505bd0574113dba3be02b5b`
-- Last confirmed: 2026-12-08.
-
-Move the sync commit and hashes forward only after you confirm the properties
-still describe the code at the new state.
+Run `cargo test --test formal_state` after either file changes. A red result
+names the property that no longer holds. If a property no longer describes the
+code, fix it in the same change and say why in the commit.
 
 ## What is not covered
 
@@ -107,9 +86,3 @@ still describe the code at the new state.
 - Config parsing and serialization.
 - Exhaustive proof: proptest samples configs and event sequences (256 cases
   per property by default), it does not enumerate them.
-
-## Keeping it in step
-
-When `src/state.rs` or `src/proto.rs` changes: re-run the one command above,
-re-check the falsifiability evidence if a property changed, and move the sync
-commit and hashes forward only after the properties still describe the code.

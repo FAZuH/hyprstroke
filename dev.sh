@@ -2,7 +2,7 @@
 
 # Development helper script
 # Usage: ./dev.sh [command1] [command2] ...
-#   commands: format | lint | test | docs | demo | all | help
+#   commands: format | lint | test | all | help
 #   plus any commands provided by modules (scripts/dev-*.sh, dev/*.sh, dev-*.sh)
 #   Multiple commands can be specified and will execute left to right
 
@@ -74,73 +74,6 @@ cmd_test() {
 }
 dev_desc test "Run tests with \"cargo test --workspace --all-targets --all-features\""
 
-cmd_docs() {
-    inf "Compiling Mermaid diagrams..."
-
-    # Check if mmdc (Mermaid CLI) is installed
-    if ! command -v mmdc &> /dev/null; then
-        wrn "Mermaid CLI not found. Installing..."
-        npm install -g @mermaid-js/mermaid-cli
-    fi
-
-    # mermaid-cli 12 uses puppeteer, whose bundled chrome-headless-shell is
-    # often missing or the wrong version; prefer an installed system browser.
-    local browser candidate
-    for candidate in chromium chromium-browser google-chrome google-chrome-stable; do
-        if command -v "$candidate" &> /dev/null; then
-            browser="$(command -v "$candidate")"
-            break
-        fi
-    done
-    if [ -n "$browser" ]; then
-        export PUPPETEER_EXECUTABLE_PATH="$browser"
-    fi
-
-    # Create output directory
-    mkdir -p docs/diagrams
-
-    # Compile each .mmd file to PNG
-    inf "Processing .mmd diagram files..."
-
-    for file in docs/diagrams/*.mmd; do
-        if [ -f "$file" ]; then
-            filename=$(basename "$file" .mmd)
-            inf "Compiling $filename.mmd..."
-            mmdc -i "$file" -o "docs/diagrams/${filename}.png" -b transparent -s 4 --size 3840
-        fi
-    done
-
-    scs "Mermaid diagrams compiled to docs/diagrams/"
-}
-dev_desc docs "Compile Mermaid diagrams to images"
-
-cmd_demo() {
-    inf "Building release binary..."
-    cargo build --release
-    scs "Release build completed"
-
-    inf "Creating wrapper script..."
-    local wrapper_dir="/tmp/tomo-demo-bin"
-    mkdir -p "$wrapper_dir"
-    cat > "$wrapper_dir/tomo" << SCRIPT
-#!/usr/bin/env bash
-exec $PWD/target/release/tomo --config-path /tmp/tomo-demo "\$@"
-SCRIPT
-    chmod +x "$wrapper_dir/tomo"
-    export PATH="$wrapper_dir:$PATH"
-    trap "rm -rf $wrapper_dir" EXIT
-    scs "Wrapper created at $wrapper_dir/tomo"
-
-    if ! command -v vhs &> /dev/null; then
-        wrn "vhs not found. Install it: https://github.com/charmbracelet/vhs"
-    fi
-
-    inf "Running demo tape..."
-    vhs scripts/demo.tape
-    scs "Demo tape completed"
-}
-dev_desc demo "Build release, alias, and run vhs demo tape"
-
 cmd_all() {
     inf "Running all tasks..."
     cmd_format
@@ -200,8 +133,6 @@ Examples:
   ./dev.sh format                  # Format code
   ./dev.sh lint                    # Run linter
   ./dev.sh test                    # Run tests
-  ./dev.sh docs                    # Compile Mermaid diagrams
-  ./dev.sh demo                    # Build release, alias, and run demo tape
   ./dev.sh format lint             # Format then lint
   ./dev.sh all                     # Run format, lint, and test
 

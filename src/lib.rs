@@ -1,4 +1,5 @@
 pub mod config;
+pub mod config_cli;
 pub mod cursor;
 pub mod install;
 pub mod key;
@@ -7,4 +8,5 @@ pub mod proto;
 pub mod settings;
 pub mod sizing;
 pub mod state;
+pub mod tray;
 pub mod view;

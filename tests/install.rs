@@ -47,6 +47,7 @@ fn options(root: &Path) -> Options {
         data_dir: root.join("data"),
         config_dir: root.join("config"),
         no_service: false,
+        no_start: false,
         purge: false,
         dry_run: false,
         force: false,
@@ -87,6 +88,7 @@ fn parse_reads_paths_flags_and_mode() {
         "--unit-dir",
         "/opt/units",
         "--no-service",
+        "--no-start",
         "--dry-run",
         "--force",
     ]))
@@ -98,6 +100,7 @@ fn parse_reads_paths_flags_and_mode() {
     assert_eq!(parsed.options.daemon_dir, PathBuf::from("/opt/daemon"));
     assert_eq!(parsed.options.unit_dir, PathBuf::from("/opt/units"));
     assert!(parsed.options.no_service);
+    assert!(parsed.options.no_start);
     assert!(parsed.options.dry_run);
     assert!(parsed.options.force);
 }
@@ -117,16 +120,9 @@ fn parse_defaults_to_the_standard_system_dirs() {
 }
 
 #[test]
-fn parse_accepts_uninstall_as_a_command_and_a_flag() {
+fn parse_accepts_uninstall_as_a_command() {
     assert_eq!(
         install::parse(&args(&["uninstall"])).unwrap().unwrap().mode,
-        Mode::Uninstall
-    );
-    assert_eq!(
-        install::parse(&args(&["install", "--uninstall"]))
-            .unwrap()
-            .unwrap()
-            .mode,
         Mode::Uninstall
     );
 }
@@ -170,10 +166,6 @@ fn help_follows_the_selected_mode() {
         install::help(&args(&["uninstall"])),
         install::UNINSTALL_HELP
     );
-    assert_eq!(
-        install::help(&args(&["install", "--uninstall"])),
-        install::UNINSTALL_HELP
-    );
     assert!(install::UNINSTALL_HELP.starts_with("usage: hyprstroke uninstall"));
     assert!(install::UNINSTALL_HELP.contains("--purge"));
     assert!(!install::HELP.contains("--purge"));
@@ -182,6 +174,7 @@ fn help_follows_the_selected_mode() {
 #[test]
 fn parse_rejects_unknown_options_and_missing_values() {
     assert!(install::parse(&args(&["install", "--wat"])).is_err());
+    assert!(install::parse(&args(&["install", "--uninstall"])).is_err());
     assert!(install::parse(&args(&["install", "--bin-dir"])).is_err());
     assert!(install::parse(&args(&["install", "--bin-dir="])).is_err());
     assert!(install::parse(&args(&["frobnicate"])).is_err());
@@ -218,6 +211,7 @@ fn rendered_unit_quotes_a_daemon_path_with_spaces() {
 fn desktop_entry_points_at_the_installed_client() {
     let entry = install::render_desktop_entry(Path::new("/home/user/.local/bin/hyprstroke"));
     assert!(entry.contains("Exec=\"/home/user/.local/bin/hyprstroke\" settings"));
+    assert!(entry.contains("Name=hyprstroke\n"));
     assert!(entry.contains("Icon=hyprstroke"));
     assert!(entry.contains("Terminal=false"));
 }
@@ -247,6 +241,11 @@ fn sandboxed_install_writes_everything() {
     assert!(unit.contains(&format!("ExecStart={}", opts.daemon_path().display())));
     assert!(unit.contains("Group=hyprstroke"));
 
+    let user_unit = fs::read_to_string(opts.user_unit_path()).unwrap();
+    assert!(user_unit.starts_with(UNIT_MARKER));
+    assert!(user_unit.contains(&format!("ExecStart={}", opts.client_path().display())));
+    assert!(user_unit.contains("WantedBy=graphical-session.target"));
+
     let desktop = fs::read_to_string(opts.desktop_path()).unwrap();
     assert!(desktop.contains(&format!(
         "Exec=\"{}\" settings",
@@ -262,8 +261,13 @@ fn sandboxed_install_writes_everything() {
     assert!(manifest.service);
     assert_eq!(manifest.daemon, Some(opts.daemon_path()));
     assert_eq!(manifest.unit, Some(opts.unit_path()));
+    assert_eq!(manifest.user_unit, Some(opts.user_unit_path()));
     assert!(manifest.files.contains(&opts.client_path()));
     assert!(out.contains("skipped: systemctl daemon-reload"), "{out}");
+    assert!(
+        out.contains("skipped: systemctl --user enable --now hyprstroke.service"),
+        "{out}"
+    );
 }
 
 #[test]
@@ -302,6 +306,7 @@ fn uninstall_removes_installed_files_and_keeps_the_config() {
     assert!(!opts.client_path().exists());
     assert!(!opts.daemon_path().exists());
     assert!(!opts.unit_path().exists());
+    assert!(!opts.user_unit_path().exists());
     assert!(!opts.desktop_path().exists());
     assert!(!opts.icon_path().exists());
     assert!(!opts.manifest_path().exists());
@@ -419,9 +424,62 @@ fn no_service_installs_only_the_client_side() {
     assert!(opts.client_path().is_file());
     assert!(!opts.daemon_path().exists());
     assert!(!opts.unit_path().exists());
+    assert!(!opts.user_unit_path().exists());
     assert!(out.contains("skipped the daemon"));
 
     let manifest = Manifest::load(&opts.manifest_path()).unwrap().unwrap();
     assert!(!manifest.service);
     assert_eq!(manifest.daemon, None);
+    assert_eq!(manifest.user_unit, None);
+}
+
+#[test]
+fn no_start_writes_the_user_unit_without_enabling_it() {
+    let root = TempDir::new("no-start");
+    let mut opts = options(root.path());
+    opts.no_start = true;
+    let sources = sources(root.path());
+
+    let (result, out) = run(&invocation(Mode::Install, opts.clone()), &sources);
+    result.unwrap();
+
+    assert!(opts.user_unit_path().is_file());
+    assert!(out.contains("did not enable it (--no-start)"), "{out}");
+    assert!(!out.contains("skipped: systemctl --user enable"), "{out}");
+
+    let manifest = Manifest::load(&opts.manifest_path()).unwrap().unwrap();
+    assert_eq!(manifest.user_unit, Some(opts.user_unit_path()));
+}
+
+#[test]
+fn manifests_without_a_user_unit_still_load() {
+    let root = TempDir::new("old-manifest");
+    let opts = options(root.path());
+    let path = opts.manifest_path();
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(
+        &path,
+        format!(
+            "version = 1\nservice = false\ngroup = false\nconfig = \"{}\"\nfiles = []\n",
+            opts.config_path().display()
+        ),
+    )
+    .unwrap();
+
+    let manifest = Manifest::load(&path).unwrap().unwrap();
+    assert_eq!(manifest.user_unit, None);
+    assert_eq!(manifest.config, opts.config_path());
+}
+
+#[test]
+fn rendered_user_unit_runs_the_installed_client_after_the_graphical_session() {
+    let unit = install::render_user_unit(Path::new("/home/user/.local/bin/hyprstroke"));
+    assert!(unit.starts_with(UNIT_MARKER));
+    assert!(unit.contains("ExecStart=/home/user/.local/bin/hyprstroke"));
+    assert!(unit.contains("After=graphical-session.target"));
+    assert!(unit.contains("WantedBy=graphical-session.target"));
+    assert!(!unit.contains("Group="));
+
+    let quoted = install::render_user_unit(Path::new("/opt/my apps/hyprstroke"));
+    assert!(quoted.contains("ExecStart=\"/opt/my apps/hyprstroke\""));
 }

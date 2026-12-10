@@ -21,11 +21,12 @@ use crate::proto::OWNER_UID;
 pub const CLIENT_BIN: &str = "hyprstroke";
 pub const DAEMON_BIN: &str = "hyprstroked";
 pub const UNIT_NAME: &str = "hyprstroked.service";
+pub const USER_UNIT_NAME: &str = "hyprstroke.service";
 pub const SERVICE_GROUP: &str = "hyprstroke";
 pub const DEFAULT_DAEMON_DIR: &str = "/usr/local/bin";
 pub const DEFAULT_UNIT_DIR: &str = "/etc/systemd/system";
 pub const UNIT_MARKER: &str =
-    "# Installed by `hyprstroke install`; remove with `hyprstroke install --uninstall`.";
+    "# Installed by `hyprstroke install`; remove with `hyprstroke uninstall`.";
 pub const MANIFEST_VERSION: u32 = 1;
 
 const UNIT_TEMPLATE: &str = include_str!("../hyprstroked.service");
@@ -44,7 +45,8 @@ Options:
   --daemon-dir DIR   daemon directory (default: /usr/local/bin)
   --unit-dir DIR     systemd unit directory (default: /etc/systemd/system)
   --no-service       install only the client, desktop entry, icon and config
-  --uninstall        remove what install placed (the config is kept)
+  --no-start         write the user unit but do not enable or start it
+                     (no effect with --no-service)
   --dry-run          print the actions without changing anything
   --force            overwrite files this command did not install
   -h, --help         show this help
@@ -52,9 +54,8 @@ Options:
 
 pub const UNINSTALL_HELP: &str = "\
 usage: hyprstroke uninstall [OPTIONS]
-       hyprstroke install --uninstall [OPTIONS]
 
-Remove the client, desktop entry, icon, daemon and systemd unit that install
+Remove the client, desktop entry, icon, daemon and systemd units that install
 placed. The config file is kept unless --purge is given; presets are always
 kept. The hyprstroke group is removed when nothing else uses it.
 
@@ -87,6 +88,7 @@ pub struct Options {
     pub data_dir: PathBuf,
     pub config_dir: PathBuf,
     pub no_service: bool,
+    pub no_start: bool,
     pub purge: bool,
     pub dry_run: bool,
     pub force: bool,
@@ -105,6 +107,7 @@ impl Options {
             data_dir,
             config_dir,
             no_service: false,
+            no_start: false,
             purge: false,
             dry_run: false,
             force: false,
@@ -121,6 +124,14 @@ impl Options {
 
     pub fn unit_path(&self) -> PathBuf {
         self.unit_dir.join(UNIT_NAME)
+    }
+
+    /// The user unit that starts the overlay at login.
+    pub fn user_unit_path(&self) -> PathBuf {
+        self.config_dir
+            .join("systemd")
+            .join("user")
+            .join(USER_UNIT_NAME)
     }
 
     pub fn desktop_path(&self) -> PathBuf {
@@ -153,7 +164,7 @@ fn walk(args: &[String]) -> Result<Parsed, String> {
     let Some(command) = args.first() else {
         return Ok(Parsed::Help(Mode::Install));
     };
-    let mut mode = match command.as_str() {
+    let mode = match command.as_str() {
         "install" => Mode::Install,
         "uninstall" => Mode::Uninstall,
         other => return Err(format!("unknown command {other:?}")),
@@ -167,9 +178,9 @@ fn walk(args: &[String]) -> Result<Parsed, String> {
         };
         match flag {
             "-h" | "--help" => return Ok(Parsed::Help(mode)),
-            "--uninstall" => mode = Mode::Uninstall,
             "--purge" => options.purge = true,
             "--no-service" => options.no_service = true,
+            "--no-start" => options.no_start = true,
             "--dry-run" => options.dry_run = true,
             "--force" => options.force = true,
             "--bin-dir" => options.bin_dir = value(inline, args, &mut i, flag)?.into(),
@@ -337,6 +348,9 @@ pub struct Manifest {
     pub files: Vec<PathBuf>,
     pub daemon: Option<PathBuf>,
     pub unit: Option<PathBuf>,
+    /// The user unit that starts the overlay; absent in older manifests.
+    #[serde(default)]
+    pub user_unit: Option<PathBuf>,
 }
 
 impl Manifest {
@@ -396,14 +410,17 @@ impl Run<'_> {
             service: false,
             group: false,
             config: self.opts.config_path(),
-            files: vec![client, desktop, icon],
+            files: vec![client.clone(), desktop, icon],
             daemon: None,
             unit: None,
+            user_unit: None,
         };
 
         if self.opts.no_service {
-            self.note("skipped the daemon and the systemd unit (--no-service)");
+            self.note("skipped the daemon and the systemd units (--no-service)");
         } else {
+            self.install_user_unit(&client, &mut manifest)?;
+
             manifest.service = true;
             manifest.group = true;
 
@@ -467,6 +484,19 @@ impl Run<'_> {
                 self.run_privileged(&["systemctl", "daemon-reload"])?;
             }
         }
+        if let Some(unit) = &manifest.user_unit {
+            if self.user_unit_live()
+                && let Err(err) = self.user_systemctl(&["disable", "--now", USER_UNIT_NAME])
+            {
+                self.note(format!(
+                    "systemctl --user disable --now {USER_UNIT_NAME}: tolerated ({err})"
+                ));
+            }
+            self.remove_file(unit)?;
+            if self.user_unit_live() {
+                self.user_systemctl(&["daemon-reload"])?;
+            }
+        }
         for file in &manifest.files {
             self.remove_file(file)?;
         }
@@ -524,6 +554,35 @@ impl Run<'_> {
             return Ok(());
         }
         self.write_file(&path, config_template().as_bytes(), 0o644)
+    }
+
+    /// Writes the user unit that starts the overlay at login and enables it
+    /// unless `--no-start` was given.
+    fn install_user_unit(&mut self, client: &Path, manifest: &mut Manifest) -> Result<(), Error> {
+        let unit = self.opts.user_unit_path();
+        self.guard_unit(&unit)?;
+        let rendered = render_user_unit(client);
+        self.write_file(&unit, rendered.as_bytes(), 0o644)?;
+        manifest.user_unit = Some(unit);
+
+        if self.user_unit_live() {
+            self.user_systemctl(&["daemon-reload"])?;
+        }
+        if self.opts.no_start {
+            self.note(format!(
+                "wrote {USER_UNIT_NAME} but did not enable it (--no-start)"
+            ));
+            return Ok(());
+        }
+        if !self.user_unit_live() {
+            self.note(format!(
+                "skipped: systemctl --user enable --now {USER_UNIT_NAME}"
+            ));
+            return Ok(());
+        }
+        self.user_systemctl(&["reenable", USER_UNIT_NAME])?;
+        self.user_systemctl(&["restart", USER_UNIT_NAME])?;
+        Ok(())
     }
 
     fn write_manifest(&mut self, manifest: &Manifest) -> Result<(), Error> {
@@ -586,6 +645,12 @@ impl Run<'_> {
         systemd_is_live(&self.opts.unit_path())
     }
 
+    /// True when the user unit lands in the real XDG config directory, so
+    /// `systemctl --user` acts on the live manager instead of a test sandbox.
+    fn user_unit_live(&self) -> bool {
+        dirs::config_dir().is_some_and(|dir| dir == self.opts.config_dir)
+    }
+
     fn needs_sudo(&self, path: &Path) -> bool {
         let dir = path.parent().unwrap_or_else(|| Path::new("/"));
         !writable_dir(dir)
@@ -625,6 +690,26 @@ impl Run<'_> {
         }
         self.prime_sudo()?;
         self.run_privileged(&["systemctl", argv[0], argv[1..].join(" ").as_str()])
+    }
+
+    fn user_systemctl(&mut self, argv: &[&str]) -> Result<(), Error> {
+        let command = format!("systemctl --user {}", argv.join(" "));
+        if self.opts.dry_run {
+            self.note(format!("would run: {command}"));
+            return Ok(());
+        }
+        let status = Command::new("systemctl")
+            .arg("--user")
+            .args(argv)
+            .status()
+            .map_err(|source| Error::io("systemctl", source))?;
+        if !status.success() {
+            return Err(Error::Command {
+                command,
+                status: status.to_string(),
+            });
+        }
+        Ok(())
     }
 
     fn stop_service(&mut self) -> Result<(), Error> {
@@ -899,6 +984,27 @@ pub fn render_unit(daemon: &Path, group: &str) -> String {
     format!("{UNIT_MARKER}\n{unit}")
 }
 
+/// The unprivileged user unit: it starts the overlay after the graphical
+/// session exists, so the Wayland compositor is already up.
+pub fn render_user_unit(client: &Path) -> String {
+    format!(
+        "{UNIT_MARKER}\n\
+         [Unit]\n\
+         Description=hyprstroke keystroke overlay\n\
+         After=graphical-session.target\n\
+         PartOf=graphical-session.target\n\
+         \n\
+         [Service]\n\
+         ExecStart={}\n\
+         Restart=on-failure\n\
+         RestartSec=2s\n\
+         \n\
+         [Install]\n\
+         WantedBy=graphical-session.target\n",
+        systemd_exec_path(client)
+    )
+}
+
 fn systemd_exec_path(path: &Path) -> String {
     let text = path.display().to_string();
     if text
@@ -915,7 +1021,7 @@ pub fn render_desktop_entry(client: &Path) -> String {
     format!(
         "[Desktop Entry]\n\
          Type=Application\n\
-         Name=hyprstroke settings\n\
+         Name=hyprstroke\n\
          Comment=Configure the hyprstroke keystroke overlay\n\
          Exec={} settings\n\
          Icon=hyprstroke\n\
