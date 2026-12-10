@@ -31,7 +31,7 @@ use workspace::ActiveWorkspace;
 const CONFIG_POLL: Duration = Duration::from_millis(250);
 const WORKSPACE_POLL: Duration = Duration::from_millis(100);
 
-const SHORT_HELP: &str = "usage: hyprstroke [settings|tray|install]\n  settings  open the settings UI\n  tray      run the system tray menu\n  install   install or remove the app (see `hyprstroke install --help`)\n  --help    show this help\n";
+const SHORT_HELP: &str = "usage: hyprstroke [settings|config|tray|install]\n  settings  open the settings UI\n  config    read or write config.toml (see `hyprstroke config --help`)\n  tray      run the system tray menu\n  install   install or remove the app (see `hyprstroke install --help`)\n  --help    show this help\n";
 
 const VALUE_FLAGS: &[&str] = &[
     "--snap-on-patch",
@@ -94,6 +94,7 @@ fn runs_settings(args: &[String]) -> bool {
 enum StartupAction {
     Help,
     Settings,
+    Config,
     Tray,
     Install,
     Overlay,
@@ -106,6 +107,10 @@ fn install_requested(args: &[String]) -> bool {
     )
 }
 
+fn config_requested(args: &[String]) -> bool {
+    args.first().map(String::as_str) == Some("config")
+}
+
 fn tray_requested(args: &[String]) -> bool {
     matches!(args.first().map(String::as_str), Some("tray"))
 }
@@ -113,6 +118,8 @@ fn tray_requested(args: &[String]) -> bool {
 fn startup_action(args: &[String]) -> StartupAction {
     if install_requested(args) {
         StartupAction::Install
+    } else if config_requested(args) {
+        StartupAction::Config
     } else if short_help_requested(args) {
         StartupAction::Help
     } else if tray_requested(args) {
@@ -149,6 +156,28 @@ fn run_install(args: &[String]) -> i32 {
         }
         Err(err) => {
             eprintln!("hyprstroke install: {err}");
+            1
+        }
+    }
+}
+
+fn run_config(args: &[String]) -> i32 {
+    let command = match hyprstroke::config_cli::parse(args) {
+        Ok(Some(command)) => command,
+        Ok(None) => {
+            print!("{}", hyprstroke::config_cli::HELP);
+            return 0;
+        }
+        Err(err) => {
+            eprintln!("hyprstroke config: {err}");
+            return 1;
+        }
+    };
+    let mut out = std::io::stdout();
+    match hyprstroke::config_cli::execute(&command, &Config::path(), &mut out) {
+        Ok(()) => 0,
+        Err(err) => {
+            eprintln!("hyprstroke config: {err}");
             1
         }
     }
@@ -397,6 +426,9 @@ fn main() {
     }
     if action == StartupAction::Install {
         std::process::exit(run_install(&args));
+    }
+    if action == StartupAction::Config {
+        std::process::exit(run_config(&args));
     }
     if action == StartupAction::Settings {
         run_settings();
@@ -690,7 +722,7 @@ mod tests {
         assert!(!runs_settings(&args(&["--help"])));
         assert_eq!(
             SHORT_HELP,
-            "usage: hyprstroke [settings|tray|install]\n  settings  open the settings UI\n  tray      run the system tray menu\n  install   install or remove the app (see `hyprstroke install --help`)\n  --help    show this help\n"
+            "usage: hyprstroke [settings|config|tray|install]\n  settings  open the settings UI\n  config    read or write config.toml (see `hyprstroke config --help`)\n  tray      run the system tray menu\n  install   install or remove the app (see `hyprstroke install --help`)\n  --help    show this help\n"
         );
     }
 
@@ -709,6 +741,25 @@ mod tests {
             startup_action(&args(&["--script", "tray"])),
             StartupAction::Overlay
         );
+    }
+
+    #[test]
+    fn config_subcommand_takes_precedence_over_help_and_settings() {
+        assert_eq!(
+            startup_action(&args(&["config", "--help"])),
+            StartupAction::Config
+        );
+        assert_eq!(
+            startup_action(&args(&["config", "get", "anchor"])),
+            StartupAction::Config
+        );
+        assert_eq!(
+            startup_action(&args(&["config", "list", "--json"])),
+            StartupAction::Config
+        );
+        assert!(!config_requested(&args(&["--script", "config"])));
+        assert!(!config_requested(&args(&["--help"])));
+        assert!(!config_requested(&args(&[])));
     }
 
     #[test]

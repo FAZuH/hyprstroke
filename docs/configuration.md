@@ -4,6 +4,22 @@ Copy `config.example.toml` to `~/.config/hyprstroke/config.toml`. The client rea
 
 Run `hyprstroke settings` to edit the same file through a GUI; see [Settings window](settings.md).
 
+## Command line
+
+`hyprstroke config` reads and writes the same file without the GUI:
+
+| Command | Effect |
+| --- | --- |
+| `hyprstroke config get <key>` | print one effective value (or `unset`) |
+| `hyprstroke config set <key> <value>` | change one value and save it to `config.toml` |
+| `hyprstroke config list [--json]` | print every key with its effective value |
+| `hyprstroke config dump` | print the effective config as TOML |
+
+Keys are the names below, with dots for nested tables (`colors.background`).
+An unknown key fails and lists the valid keys. Values use the same forms
+`config.toml` does: `top_left`, `true`, `12`, `0.5`, or `"a string"`.
+Optional numeric keys also accept `unset`.
+
 ## Keys
 
 - `anchor` picks one of six screen anchors (`top_left` ... `bottom_right`). The overlay is pinned to that anchor: content grows inward, so the anchored edge never shifts as keys come and go. Geometry is hardcoded: a bottom anchor keeps a 48-point margin, a top anchor keeps zero, and there is no horizontal inset.
