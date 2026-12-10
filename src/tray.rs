@@ -1,26 +1,38 @@
-//! System tray front (`hyprstroke tray`): a StatusNotifierItem whose menu
-//! opens the settings window or quits the tray process.
+//! System tray front: runs inside the overlay process, so the tray and the
+//! overlay share one lifecycle. Quit exits the process; starting the overlay
+//! (by hand or through the installed user unit) starts the tray with it.
 
+use std::process::Child;
 use std::process::Command;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering;
 
 use ksni::TrayMethods;
 use ksni::menu::MenuItem;
 use ksni::menu::StandardItem;
+use tokio::sync::mpsc;
 
 /// One activatable tray menu row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuAction {
-    OpenSettings,
+    Settings,
+    ToggleOverlay,
     Quit,
 }
 
 impl MenuAction {
     /// Every action, in menu order.
-    pub const ALL: [MenuAction; 2] = [MenuAction::OpenSettings, MenuAction::Quit];
+    pub const ALL: [MenuAction; 3] = [
+        MenuAction::Settings,
+        MenuAction::ToggleOverlay,
+        MenuAction::Quit,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
-            MenuAction::OpenSettings => "Open settings",
+            MenuAction::Settings => "Settings",
+            MenuAction::ToggleOverlay => "Toggle overlay",
             MenuAction::Quit => "Quit",
         }
     }
@@ -33,7 +45,7 @@ enum TrayEvent {
 }
 
 struct TrayItem {
-    tx: tokio::sync::mpsc::UnboundedSender<TrayEvent>,
+    tx: mpsc::UnboundedSender<TrayEvent>,
 }
 
 impl ksni::Tray for TrayItem {
@@ -71,25 +83,13 @@ impl ksni::Tray for TrayItem {
     }
 }
 
-/// Run the tray process. Returns the process exit code: nonzero when no
-/// StatusNotifierItem host is available.
-pub fn run() -> i32 {
-    let runtime = match tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-    {
-        Ok(runtime) => runtime,
-        Err(err) => {
-            eprintln!("hyprstroke tray: could not start the async runtime: {err}");
-            return 1;
-        }
-    };
-    runtime.block_on(run_async())
-}
-
-async fn run_async() -> i32 {
-    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-    let handle = match (TrayItem { tx }).spawn().await {
+/// Run the tray inside the overlay's process. `hidden` is shared with the
+/// overlay's visibility watcher: the tray only flips the flag, and the
+/// watcher is the single writer of show/hide. Returns nonzero when no status
+/// notifier host is available; the overlay keeps running in that case.
+pub async fn serve(hidden: Arc<AtomicBool>) -> i32 {
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let sni = match (TrayItem { tx }).spawn().await {
         Ok(handle) => handle,
         Err(err) => {
             eprintln!("hyprstroke tray: no system tray host available: {err}");
@@ -97,10 +97,21 @@ async fn run_async() -> i32 {
         }
     };
 
+    let mut settings: Option<Child> = None;
     while let Some(event) = rx.recv().await {
         match event {
-            TrayEvent::Action(MenuAction::OpenSettings) => open_settings(),
-            TrayEvent::Action(MenuAction::Quit) => break,
+            TrayEvent::Action(MenuAction::Settings) => toggle_settings(&mut settings),
+            TrayEvent::Action(MenuAction::ToggleOverlay) => {
+                hidden.fetch_xor(true, Ordering::Relaxed);
+            }
+            TrayEvent::Action(MenuAction::Quit) => {
+                if let Some(child) = settings.as_mut() {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                }
+                sni.shutdown().await;
+                std::process::exit(0);
+            }
             TrayEvent::HostLost => {
                 eprintln!(
                     "hyprstroke tray: warning: the system tray host went away; waiting for it to return"
@@ -108,12 +119,23 @@ async fn run_async() -> i32 {
             }
         }
     }
-    handle.shutdown().await;
+    sni.shutdown().await;
     0
 }
 
-/// Open the settings window as a sibling process of the running binary.
-fn open_settings() {
+/// Open the settings window, or close the one this tray opened.
+fn toggle_settings(settings: &mut Option<Child>) {
+    if let Some(child) = settings.as_mut() {
+        match child.try_wait() {
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                *settings = None;
+            }
+            _ => *settings = None,
+        }
+        return;
+    }
     let exe = match std::env::current_exe() {
         Ok(exe) => exe,
         Err(err) => {
@@ -122,12 +144,30 @@ fn open_settings() {
         }
     };
     match Command::new(exe).arg("settings").spawn() {
-        Ok(mut child) => {
-            std::thread::spawn(move || {
-                let _ = child.wait();
-            });
-        }
+        Ok(child) => *settings = Some(child),
         Err(err) => eprintln!("hyprstroke tray: could not open settings: {err}"),
+    }
+}
+
+/// Ensure the overlay (and its tray) is running through the installed user
+/// unit. This backs `hyprstroke tray`.
+pub fn start_service() -> i32 {
+    let status = Command::new("/usr/bin/systemctl")
+        .args(["--user", "start", crate::install::USER_UNIT_NAME])
+        .status();
+    match status {
+        Ok(status) if status.success() => 0,
+        Ok(status) => {
+            eprintln!(
+                "hyprstroke tray: could not start {}: {status}",
+                crate::install::USER_UNIT_NAME
+            );
+            1
+        }
+        Err(err) => {
+            eprintln!("hyprstroke tray: could not run systemctl --user: {err}");
+            1
+        }
     }
 }
 
@@ -136,8 +176,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn menu_lists_settings_then_quit() {
-        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+    fn menu_lists_settings_toggle_and_quit() {
+        let (tx, _rx) = mpsc::unbounded_channel();
         let item = TrayItem { tx };
         let labels: Vec<String> = ksni::Tray::menu(&item)
             .into_iter()
@@ -146,6 +186,15 @@ mod tests {
                 other => panic!("expected a standard item, got {other:?}"),
             })
             .collect();
-        assert_eq!(labels, ["Open settings", "Quit"]);
+        assert_eq!(labels, ["Settings", "Toggle overlay", "Quit"]);
+    }
+
+    #[test]
+    fn toggle_overlay_flips_one_shared_flag() {
+        let hidden = Arc::new(AtomicBool::new(false));
+        hidden.fetch_xor(true, Ordering::Relaxed);
+        assert!(hidden.load(Ordering::Relaxed));
+        hidden.fetch_xor(true, Ordering::Relaxed);
+        assert!(!hidden.load(Ordering::Relaxed));
     }
 }

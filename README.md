@@ -80,11 +80,8 @@ Open the settings window:
 hyprstroke settings
 ```
 
-Run the system tray menu (needs a StatusNotifierItem host such as waybar):
-
-```sh
-hyprstroke tray
-```
+The overlay also starts a system tray (needs a StatusNotifierItem host such as
+waybar). `hyprstroke tray` starts the overlay service.
 
 `hyprstroke --help` prints the short summary; a standalone `--help` or `-h` wins over
 other arguments. The overlay also accepts Rune's headless tooling flags (`--snap`,

@@ -13,6 +13,7 @@ The split is the security boundary: the root daemon reads `/dev/input`, the clie
 | Service units, socket permissions, hardening | `hyprstroked.service` and the rendered user unit; `src/install.rs` |
 | Install and uninstall behavior | `hyprstroke install --help`; `tests/install.rs` |
 | Config keys and defaults | `config.example.toml`; `src/config.rs` (`KEYS` is the CLI registry) |
+| Tray menu and lifecycle | `src/tray.rs`, started by the overlay path in `src/main.rs` |
 | Headless UI verification | `scripts/verify/preflight.sh`, `scripts/verify/tap-control.sh` |
 | Code layout | `src/lib.rs` module declarations |
 
@@ -30,4 +31,4 @@ README and `docs/` in step with the code.
 
 ## Scope
 
-No audio, key logging, key injection RPC, or macOS/Windows daemon packaging. The root daemon does not read config, run commands, write logs, or inject input. The only autostart is the user unit that starts the overlay client at login; the root daemon is a system unit.
+No audio, key logging, key injection RPC, or macOS/Windows daemon packaging. The root daemon does not read config, run commands, write logs, or inject input. The only autostart is the user unit that starts the overlay client at login; the root daemon is a system unit. The tray runs inside the overlay process, so quitting one stops both.

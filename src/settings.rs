@@ -100,32 +100,11 @@ const SIM_ZOOM_STEP: f32 = 0.1;
 
 const SYSTEMCTL: &str = "/usr/bin/systemctl";
 
-/// User-local tool paths, resolved at runtime so the build is not tied to one
-/// home directory. Each lookup can be overridden for non-standard installs.
-fn user_bin(relative: &str, override_var: &str) -> String {
-    if let Ok(path) = std::env::var(override_var) {
-        return path;
-    }
-    dirs::home_dir()
-        .unwrap_or_default()
-        .join(relative)
-        .display()
-        .to_string()
-}
-
-fn bgrun_binary() -> String {
-    user_bin(".cargo/bin/bgrun", "HYPRSTROKE_BGRUN")
-}
-
-fn client_binary() -> String {
-    user_bin(".local/bin/hyprstroke", "HYPRSTROKE_CLIENT_BIN")
-}
-
 const ROOT_STATUS_ARGS: &[&str] = &["is-active", "hyprstroked"];
-const CLIENT_STATUS_ARGS: &[&str] = &["--user", "is-active", "bgrun-hyprstroke.service"];
-const START_ARGS: &[&str] = &["--user", "start", "bgrun-hyprstroke.service"];
-const STOP_ARGS: &[&str] = &["--user", "stop", "bgrun-hyprstroke.service"];
-const RESTART_ARGS: &[&str] = &["--user", "restart", "bgrun-hyprstroke.service"];
+const CLIENT_STATUS_ARGS: &[&str] = &["--user", "is-active", "hyprstroke.service"];
+const START_ARGS: &[&str] = &["--user", "start", "hyprstroke.service"];
+const STOP_ARGS: &[&str] = &["--user", "stop", "hyprstroke.service"];
+const RESTART_ARGS: &[&str] = &["--user", "restart", "hyprstroke.service"];
 
 const TOP_BOTTOM: &[&str] = &["Top", "Bottom"];
 const LEFT_CENTER_RIGHT: &[&str] = &["Left", "Center", "Right"];
@@ -1279,14 +1258,6 @@ pub fn client_action(s: &mut Settings, action: ClientAction) {
     s.pending_action = None;
     let (program, args) = client_action_spec(action);
     let result = run_action(program, args);
-    let result = if action == ClientAction::Start && result.is_err() {
-        let client = client_binary();
-        let bgrun = bgrun_binary();
-        run_action(&bgrun, &["add", "hyprstroke", "-r", "--", client.as_str()])
-            .map(|_| "overlay re-added".to_owned())
-    } else {
-        result
-    };
     s.status = Some(match result {
         Ok(detail) => format!("Overlay {} done: {detail}", action_label(action)),
         Err(err) => format!("Overlay {} failed: {err}", action_label(action)),
@@ -5625,7 +5596,7 @@ mod tests {
     }
 
     #[test]
-    fn overlay_actions_drive_the_bgrun_service_units() {
+    fn overlay_actions_drive_the_installed_user_unit() {
         assert_eq!(
             client_action_spec(ClientAction::Start),
             (SYSTEMCTL, START_ARGS)
@@ -5641,8 +5612,8 @@ mod tests {
         for args in [START_ARGS, STOP_ARGS, RESTART_ARGS] {
             assert_eq!(
                 args.last().copied(),
-                Some("bgrun-hyprstroke.service"),
-                "the overlay unit is bgrun-hyprstroke.service: {args:?}"
+                Some(crate::install::USER_UNIT_NAME),
+                "the overlay unit is the one install writes: {args:?}"
             );
             assert!(
                 !args.contains(&"hyprstroked"),
@@ -5652,7 +5623,7 @@ mod tests {
         assert_eq!(ROOT_STATUS_ARGS.last().copied(), Some("hyprstroked"));
         assert_eq!(
             CLIENT_STATUS_ARGS.last().copied(),
-            Some("bgrun-hyprstroke.service")
+            Some(crate::install::USER_UNIT_NAME)
         );
     }
 
@@ -5704,13 +5675,6 @@ mod tests {
                 "{action:?} has a shell-like arg"
             );
         }
-        let client = client_binary();
-        let (program, args) = (
-            bgrun_binary(),
-            ["add", "hyprstroke", "-r", "--", client.as_str()],
-        );
-        assert!(program.starts_with('/'));
-        assert!(args.contains(&client.as_str()));
         assert!(SYSTEMCTL.starts_with('/'));
         assert!(ROOT_STATUS_ARGS.contains(&"hyprstroked"));
     }
