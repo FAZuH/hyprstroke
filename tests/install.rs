@@ -211,6 +211,7 @@ fn rendered_unit_quotes_a_daemon_path_with_spaces() {
 fn desktop_entry_points_at_the_installed_client() {
     let entry = install::render_desktop_entry(Path::new("/home/user/.local/bin/hyprstroke"));
     assert!(entry.contains("Exec=\"/home/user/.local/bin/hyprstroke\" settings"));
+    assert!(entry.contains("Name=hyprstroke\n"));
     assert!(entry.contains("Icon=hyprstroke"));
     assert!(entry.contains("Terminal=false"));
 }

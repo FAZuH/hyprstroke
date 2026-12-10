@@ -1021,7 +1021,7 @@ pub fn render_desktop_entry(client: &Path) -> String {
     format!(
         "[Desktop Entry]\n\
          Type=Application\n\
-         Name=hyprstroke settings\n\
+         Name=hyprstroke\n\
          Comment=Configure the hyprstroke keystroke overlay\n\
          Exec={} settings\n\
          Icon=hyprstroke\n\
