@@ -25,6 +25,9 @@ pub enum CodecError {
 
 pub fn encode(event: &Event) -> Result<Vec<u8>, CodecError> {
     let payload = postcard::to_allocvec(event)?;
+    if payload.len() > MAX_FRAME_LEN {
+        return Err(CodecError::TooLong(payload.len()));
+    }
     let len = u32::try_from(payload.len()).map_err(|_| CodecError::TooLong(payload.len()))?;
     let mut frame = Vec::with_capacity(4 + payload.len());
     frame.extend_from_slice(&len.to_le_bytes());
@@ -54,11 +57,16 @@ pub fn decode(frame: &[u8]) -> Result<Event, CodecError> {
 
 pub fn read_frame<R: std::io::Read>(reader: &mut R) -> Result<Option<Event>, CodecError> {
     let mut header = [0u8; 4];
-    match reader.read_exact(&mut header) {
-        Ok(()) => {}
-        Err(err) if err.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
-        Err(err) => return Err(CodecError::Io(err)),
+    loop {
+        match reader.read(&mut header[..1]) {
+            Ok(0) => return Ok(None),
+            Ok(1) => break,
+            Ok(_) => unreachable!("read into a 1-byte buffer"),
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(err) => return Err(CodecError::Io(err)),
+        }
     }
+    reader.read_exact(&mut header[1..])?;
     let len = u32::from_le_bytes(header) as usize;
     if len > MAX_FRAME_LEN {
         return Err(CodecError::TooLong(len));
