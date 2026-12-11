@@ -34,6 +34,18 @@ pub fn effective_capacity(screen: (f32, f32), cfg: &Config) -> usize {
     fits.max(1).min(cfg.max_keys.max(1))
 }
 
+fn finite_or(value: f32, fallback: f32) -> f32 {
+    if value.is_finite() { value } else { fallback }
+}
+
+fn positive_finite(value: f32) -> f32 {
+    if value.is_finite() {
+        value.max(1.0)
+    } else {
+        1.0
+    }
+}
+
 /// Surface size for the effective key capacity. A full-screen config uses the
 /// whole surface so long combos cannot be clipped; otherwise the width is the
 /// larger of the config-only worst case and the widest shown label.
@@ -42,11 +54,15 @@ pub fn overlay_size_for(state: &State, cfg: &Config) -> (f32, f32) {
         return state.surface;
     }
 
-    let per_key_width = cfg.worst_case_bubble_width();
-    let per_key_height = (cfg.font_size * 2.2).max(cfg.padding * 2.0);
+    let defaults = Config::default();
+    let font_size = finite_or(cfg.font_size, defaults.font_size);
+    let padding = finite_or(cfg.padding, defaults.padding);
+    let gap = finite_or(cfg.gap(), defaults.gap);
+    let per_key_width = finite_or(cfg.worst_case_bubble_width(), font_size * 2.2);
+    let per_key_height = (font_size * 2.2).max(padding * 2.0);
     let capacity = effective_capacity(state.surface, cfg);
-    let gaps = capacity.saturating_sub(1) as f32 * cfg.gap();
-    let edges = cfg.padding * 2.0;
+    let gaps = capacity.saturating_sub(1) as f32 * gap;
+    let edges = padding * 2.0;
     let widest_label = shown_separations(state)
         .into_iter()
         .map(|separation| label_width(cfg, &combo_label(state, separation)))
@@ -65,7 +81,8 @@ pub fn overlay_size_for(state: &State, cfg: &Config) -> (f32, f32) {
     };
     let derived_width = derived_width.max(widest_label + edges);
     (
-        cfg.width.unwrap_or(derived_width),
-        cfg.height.unwrap_or(derived_height),
+        cfg.width.unwrap_or_else(|| positive_finite(derived_width)),
+        cfg.height
+            .unwrap_or_else(|| positive_finite(derived_height)),
     )
 }
