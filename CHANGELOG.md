@@ -1,3 +1,15 @@
+## [0.1.2](https://github.com/FAZuH/hyprstroke/compare/v0.1.1...v0.1.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* **config:** reject non-finite float values and render them faithfully ([80fe69e](https://github.com/FAZuH/hyprstroke/commit/80fe69ec5aa058559a48ed618ee104903b7c3b73))
+* **key:** normalize KEY_ aliases for modifiers and named keys ([20bf221](https://github.com/FAZuH/hyprstroke/commit/20bf2217e991ad8fbdd458f362309d814733b951))
+* **proto:** reject oversized frames on encode and error on partial headers ([a0eb1c9](https://github.com/FAZuH/hyprstroke/commit/a0eb1c9370c473818b0512528b4462d0525ad866))
+* **sizing:** keep derived overlay size finite and positive ([3d49422](https://github.com/FAZuH/hyprstroke/commit/3d49422dbf459deeeddefbd3290bfe7fbf59dd1b))
+* **state:** reset repeat_count when a chord relabels a shown key ([611405a](https://github.com/FAZuH/hyprstroke/commit/611405a51766e45ffabb2f2b46b8d6088ff5aa56))
+* **view:** fall back to default opacity values for non-finite config floats ([c499aae](https://github.com/FAZuH/hyprstroke/commit/c499aaec01f47baeb2d167520f282d9dbb419a4e))
+
 ## [0.1.1](https://github.com/FAZuH/hyprstroke/compare/v0.1.0...v0.1.1) (2026-12-10)
 
 
