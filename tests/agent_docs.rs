@@ -12,8 +12,7 @@ fn root() -> &'static Path {
 }
 
 fn read(rel: &str) -> String {
-    std::fs::read_to_string(root().join(rel))
-        .unwrap_or_else(|err| panic!("read {rel}: {err}"))
+    std::fs::read_to_string(root().join(rel)).unwrap_or_else(|err| panic!("read {rel}: {err}"))
 }
 
 fn markdown_files() -> Vec<PathBuf> {
@@ -30,8 +29,8 @@ fn markdown_files() -> Vec<PathBuf> {
 }
 
 fn collect_markdown(dir: &Path, out: &mut Vec<PathBuf>) {
-    let entries = std::fs::read_dir(dir)
-        .unwrap_or_else(|err| panic!("read dir {}: {err}", dir.display()));
+    let entries =
+        std::fs::read_dir(dir).unwrap_or_else(|err| panic!("read dir {}: {err}", dir.display()));
     for entry in entries {
         let path = entry.unwrap().path();
         if path.is_dir() {
@@ -129,7 +128,8 @@ fn config_fields(struct_name: &str) -> Vec<String> {
         .filter_map(|line| {
             let line = line.trim();
             let rest = line.strip_prefix("pub ")?;
-            rest.split_once(':').map(|(name, _)| name.trim().to_string())
+            rest.split_once(':')
+                .map(|(name, _)| name.trim().to_string())
         })
         .collect()
 }
@@ -179,7 +179,12 @@ fn config_example_covers_every_config_field() {
     );
 }
 
-fn assert_values_match(actual: &toml::Value, expected: &toml::Value, prefix: &str, diffs: &mut Vec<String>) {
+fn assert_values_match(
+    actual: &toml::Value,
+    expected: &toml::Value,
+    prefix: &str,
+    diffs: &mut Vec<String>,
+) {
     let actual = actual.as_table().unwrap();
     let expected = expected.as_table().unwrap();
     for (key, value) in actual {
@@ -187,7 +192,9 @@ fn assert_values_match(actual: &toml::Value, expected: &toml::Value, prefix: &st
         match expected.get(key) {
             None => diffs.push(format!("{path}: not a config field")),
             Some(default) => match value {
-                toml::Value::Table(_) => assert_values_match(value, default, &format!("{path}."), diffs),
+                toml::Value::Table(_) => {
+                    assert_values_match(value, default, &format!("{path}."), diffs)
+                }
                 toml::Value::Float(value) => {
                     let default = default.as_float().unwrap();
                     if (*value - default).abs() > f64::EPSILON {
@@ -208,7 +215,11 @@ fn assert_values_match(actual: &toml::Value, expected: &toml::Value, prefix: &st
 fn config_example_values_match_defaults() {
     let mut diffs = Vec::new();
     assert_values_match(&example_config(), &default_config(), "", &mut diffs);
-    assert!(diffs.is_empty(), "config.example.toml drift:\n{}", diffs.join("\n"));
+    assert!(
+        diffs.is_empty(),
+        "config.example.toml drift:\n{}",
+        diffs.join("\n")
+    );
 }
 
 #[test]
@@ -286,7 +297,11 @@ fn markdown_shell_blocks_parse() {
             }
         }
     }
-    assert!(failures.is_empty(), "invalid shell:\n{}", failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "invalid shell:\n{}",
+        failures.join("\n")
+    );
 }
 
 #[test]
@@ -298,7 +313,11 @@ fn documented_cargo_test_targets_exist() {
             let words: Vec<&str> = chunk.split_whitespace().collect();
             for pair in words.windows(2) {
                 if pair[0] == "--test" {
-                    targets.insert(pair[1].trim_matches(|ch: char| !ch.is_alphanumeric() && ch != '_').to_string());
+                    targets.insert(
+                        pair[1]
+                            .trim_matches(|ch: char| !ch.is_alphanumeric() && ch != '_')
+                            .to_string(),
+                    );
                 }
             }
         }
@@ -340,7 +359,9 @@ fn documented_proto_states_exist() {
         for (index, part) in text.split("HYPRSTROKE_PROTO=").enumerate().skip(1) {
             let value: String = part
                 .chars()
-                .take_while(|ch| ch.is_alphanumeric() || *ch == '-' || *ch == '_' || *ch == '<' || *ch == '>')
+                .take_while(|ch| {
+                    ch.is_alphanumeric() || *ch == '-' || *ch == '_' || *ch == '<' || *ch == '>'
+                })
                 .collect();
             if value.is_empty() || value.starts_with('<') {
                 continue;
@@ -379,7 +400,11 @@ fn agent_text_has_no_stale_source_pins() {
             }
         }
     }
-    assert!(pins.is_empty(), "source pins in agent text:\n{}", pins.join("\n"));
+    assert!(
+        pins.is_empty(),
+        "source pins in agent text:\n{}",
+        pins.join("\n")
+    );
 }
 
 #[test]
@@ -399,7 +424,10 @@ fn feature_map_covers_feature_files() {
             }
         }
     }
-    assert_eq!(mapped, actual, "features/README.md must list exactly the feature files");
+    assert_eq!(
+        mapped, actual,
+        "features/README.md must list exactly the feature files"
+    );
 }
 
 #[test]
@@ -423,7 +451,11 @@ fn markdown_references_existing_paths() {
             }
         }
     }
-    assert!(missing.is_empty(), "markdown points at missing files:\n{}", missing.join("\n"));
+    assert!(
+        missing.is_empty(),
+        "markdown points at missing files:\n{}",
+        missing.join("\n")
+    );
 }
 
 fn collect_files(dir: &Path, extension: &str, out: &mut Vec<PathBuf>) {
@@ -461,7 +493,11 @@ fn shell_scripts_parse() {
             ));
         }
     }
-    assert!(failures.is_empty(), "shell syntax errors:\n{}", failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "shell syntax errors:\n{}",
+        failures.join("\n")
+    );
 }
 
 /// dev.sh is synced project-sync tooling: a re-sync can bring back references
@@ -490,7 +526,11 @@ fn dev_sh_references_exist_in_this_repo() {
         }
         let is_glob = concrete.len() < word.split('/').count();
         let path = root().join(concrete.join("/"));
-        let ok = if is_glob { path.is_dir() } else { path.exists() };
+        let ok = if is_glob {
+            path.is_dir()
+        } else {
+            path.exists()
+        };
         if !ok {
             missing.push(format!("dev.sh -> {word}"));
         }

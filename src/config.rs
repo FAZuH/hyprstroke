@@ -885,6 +885,10 @@ fn unset(raw: &str) -> bool {
     matches!(raw, "unset" | "none" | "null")
 }
 
+fn finite_f32(number: f64) -> Option<f64> {
+    (number.is_finite() && (number as f32).is_finite()).then_some(number)
+}
+
 fn text_value(raw: &str) -> String {
     match toml::from_str::<toml::Value>(&format!("v = {raw}")) {
         Ok(toml::Value::Table(mut table)) if table.len() == 1 => match table.remove("v") {
@@ -913,8 +917,10 @@ fn parse_key_value(spec: &KeySpec, raw: &str) -> Result<Parsed, KeyError> {
             .map_err(|_| invalid("an integer")),
         KeyKind::Float => raw
             .parse::<f64>()
+            .ok()
+            .and_then(finite_f32)
             .map(|number| Parsed::Set(toml::Value::Float(number)))
-            .map_err(|_| invalid("a number")),
+            .ok_or_else(|| invalid("a number")),
         KeyKind::Text => Ok(Parsed::Set(toml::Value::String(text_value(raw)))),
         KeyKind::Choice(choices) => {
             if choices.contains(&raw) {
@@ -932,8 +938,10 @@ fn parse_key_value(spec: &KeySpec, raw: &str) -> Result<Parsed, KeyError> {
                 Ok(Parsed::Remove)
             } else {
                 raw.parse::<f64>()
+                    .ok()
+                    .and_then(finite_f32)
                     .map(|number| Parsed::Set(toml::Value::Float(number)))
-                    .map_err(|_| invalid("a number or unset"))
+                    .ok_or_else(|| invalid("a number or unset"))
             }
         }
         KeyKind::MaybeInt => {
@@ -1006,7 +1014,7 @@ fn render_value(value: &toml::Value) -> String {
 pub(crate) fn format_float(number: f64) -> String {
     let short = number as f32;
     let text = short.to_string();
-    if text.contains(['.', 'e', 'E']) {
+    if !short.is_finite() || text.contains(['.', 'e', 'E']) {
         text
     } else {
         format!("{text}.0")

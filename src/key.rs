@@ -129,29 +129,35 @@ pub fn is_shift_code(code: &str) -> bool {
 }
 
 fn word_label(code: &str) -> String {
-    match code {
-        "Space" | "KEY_SPACE" => "␣".to_owned(),
-        "Return" | "KEY_ENTER" => "↵".to_owned(),
-        "Backspace" | "BackSpace" | "KEY_BACKSPACE" => "⌫".to_owned(),
-        "Escape" | "KEY_ESC" => "Esc".to_owned(),
-        "Tab" | "KEY_TAB" => "⇥".to_owned(),
-        "Delete" | "KEY_DELETE" => "Del".to_owned(),
+    let bare = code.strip_prefix("KEY_").unwrap_or(code);
+    match bare {
+        "Space" | "SPACE" => "␣".to_owned(),
+        "Return" | "ENTER" => "↵".to_owned(),
+        "Backspace" | "BackSpace" | "BACKSPACE" => "⌫".to_owned(),
+        "Escape" | "ESC" => "Esc".to_owned(),
+        "Tab" | "TAB" => "⇥".to_owned(),
+        "Delete" | "DELETE" => "Del".to_owned(),
         "LeftArrow" => "←".to_owned(),
         "RightArrow" => "→".to_owned(),
         "UpArrow" => "↑".to_owned(),
         "DownArrow" => "↓".to_owned(),
-        "ControlLeft" | "ControlRight" | "Control_L" | "Control_R" => "Ctrl".to_owned(),
-        "ShiftLeft" | "ShiftRight" | "Shift_L" | "Shift_R" => "Shift".to_owned(),
-        "Alt" | "Alt_L" | "Alt_R" => "Alt".to_owned(),
+        "ControlLeft" | "ControlRight" | "Control_L" | "Control_R" | "LEFTCTRL" | "RIGHTCTRL" => {
+            "Ctrl".to_owned()
+        }
+        "ShiftLeft" | "ShiftRight" | "Shift_L" | "Shift_R" | "LEFTSHIFT" | "RIGHTSHIFT" => {
+            "Shift".to_owned()
+        }
+        "Alt" | "Alt_L" | "Alt_R" | "LEFTALT" | "RIGHTALT" => "Alt".to_owned(),
         "AltGr" => "Super".to_owned(),
         "Unknown(100)" => "AltGr".to_owned(),
-        "MetaLeft" | "MetaRight" | "Super_L" | "Super_R" => "Super".to_owned(),
-        "CapsLock" | "Caps_Lock" => "Caps".to_owned(),
-        _ if code.starts_with("Num") && code.len() == 4 && code.as_bytes()[3].is_ascii_digit() => {
-            code[3..].to_owned()
+        "MetaLeft" | "MetaRight" | "Super_L" | "Super_R" | "LEFTMETA" | "RIGHTMETA"
+        | "LEFTSUPER" | "RIGHTSUPER" => "Super".to_owned(),
+        "CapsLock" | "Caps_Lock" | "CAPSLOCK" => "Caps".to_owned(),
+        _ if bare.starts_with("Num") && bare.len() == 4 && bare.as_bytes()[3].is_ascii_digit() => {
+            bare[3..].to_owned()
         }
-        _ if code.starts_with("Key") && code.len() == 4 => code[3..].to_owned(),
-        _ => code.strip_prefix("KEY_").unwrap_or(code).to_owned(),
+        _ if bare.starts_with("Key") && bare.len() == 4 => bare[3..].to_owned(),
+        _ => bare.to_owned(),
     }
 }
 

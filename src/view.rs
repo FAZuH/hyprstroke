@@ -69,14 +69,20 @@ pub fn surface_rect(cfg: &Config, screen: (f32, f32), size: (f32, f32)) -> [f32;
 /// Alpha for bubble `i` of `n` shown keys at `age` seconds.
 /// `opacity_falloff` is an exponent on both normalised fade factors; at its
 /// default of 1.0 the factors are the linear ones.
+fn finite_or(value: f32, fallback: f32) -> f32 {
+    if value.is_finite() { value } else { fallback }
+}
+
 pub fn bubble_alpha(cfg: &Config, n: usize, i: usize, age: f64) -> f32 {
-    let base = cfg.opacity.clamp(0.0, 1.0);
+    let defaults = Config::default();
+    let base = finite_or(cfg.opacity, defaults.opacity).clamp(0.0, 1.0);
     if cfg.opacity_mode == OpacityMode::Static {
         return base;
     }
-    let min = cfg.opacity_min.clamp(0.0, base);
+    let min = finite_or(cfg.opacity_min, defaults.opacity_min).clamp(0.0, base);
     let span = base - min;
-    let falloff = cfg.opacity_falloff.max(0.0);
+    let falloff = finite_or(cfg.opacity_falloff, defaults.opacity_falloff).max(0.0);
+    let age = if age.is_nan() { 0.0 } else { age };
     let length = if n <= 1 {
         1.0
     } else {
