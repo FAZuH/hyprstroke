@@ -12,16 +12,31 @@
 
 use std::collections::BTreeMap;
 use std::io::Cursor;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::Path;
+use std::path::PathBuf;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
 
-use hyprstroke::config::{
-    AnchorSource, Config, KeyKind as ConfigKind, KeyOrientation, Motion, OpacityMode,
-};
-use hyprstroke::key::{KeyKind, from_code, from_code_named, is_shift_code};
-use hyprstroke::presets::{delete_user_preset_in, load_user_preset_in, save_user_preset_in};
-use hyprstroke::proto::{CodecError, Event, decode, encode, read_frame};
-use hyprstroke::sizing::{effective_capacity, overlay_size_for};
+use hyprstroke::config::AnchorSource;
+use hyprstroke::config::Config;
+use hyprstroke::config::KeyKind as ConfigKind;
+use hyprstroke::config::KeyOrientation;
+use hyprstroke::config::Motion;
+use hyprstroke::config::OpacityMode;
+use hyprstroke::key::KeyKind;
+use hyprstroke::key::from_code;
+use hyprstroke::key::from_code_named;
+use hyprstroke::key::is_shift_code;
+use hyprstroke::presets::delete_user_preset_in;
+use hyprstroke::presets::load_user_preset_in;
+use hyprstroke::presets::save_user_preset_in;
+use hyprstroke::proto::CodecError;
+use hyprstroke::proto::Event;
+use hyprstroke::proto::decode;
+use hyprstroke::proto::encode;
+use hyprstroke::proto::read_frame;
+use hyprstroke::sizing::effective_capacity;
+use hyprstroke::sizing::overlay_size_for;
 use hyprstroke::state::State;
 use hyprstroke::view::bubble_alpha;
 use tear_pbt::prelude::*;
