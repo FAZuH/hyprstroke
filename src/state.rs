@@ -33,6 +33,12 @@ impl ShownKey {
             format!("{} x{}", base, count)
         }
     }
+
+    fn relabel_uncounted(&mut self, label: String) {
+        self.key.label.clone_from(&label);
+        self.base_label = label;
+        self.repeat_count = 1;
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -286,9 +292,8 @@ impl State {
                                 .iter_mut()
                                 .find(|shown| shown.id == anchor_id)
                                 .unwrap();
-                            shown.key.label = label.clone();
+                            shown.relabel_uncounted(label);
                             shown.key.kind = KeyKind::Character;
-                            shown.base_label = label;
                             return;
                         }
                     }
@@ -328,9 +333,8 @@ impl State {
                         if let Some(shown) =
                             self.keys.iter_mut().find(|shown| shown.id == bubble_id)
                         {
-                            shown.key.label = glyph;
+                            shown.relabel_uncounted(glyph);
                             shown.key.kind = KeyKind::Character;
-                            shown.base_label = shown.key.label.clone();
                         }
                         if let Some(held) = self.held.last_mut() {
                             held.bubble = Some(bubble_id);
