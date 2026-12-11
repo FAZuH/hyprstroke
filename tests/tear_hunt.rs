@@ -877,13 +877,12 @@ fn state_sequence_expire_drops_exactly_lapsed_combos(case: StateCase) {
 
 // ----- E. Sizing / alpha numerics -----
 //
-// Reachability: `Config::load` (config.rs:470) is a bare `toml::from_str`
-// over `ConfigWire`, with no range or finiteness validation, and TOML float
-// literals include `inf`/`nan`. Negative, zero, huge and non-finite numeric
-// config values therefore reach `effective_capacity`, `overlay_size_for`
-// and `bubble_alpha` as ordinary user input. The property below pins that
-// reachability directly; the sizing/alpha properties then assert only the
-// contracts the code actually promises.
+// Reachability: `Config::load` is `toml::from_str` into `Config` via
+// `ConfigWire`, and TOML float literals include `inf`/`nan`. Load
+// sanitizes numeric fields per the policy in `docs/configuration.md`
+// (`From<ConfigWire>`). The sizing/alpha properties below build `Config`
+// programmatically, bypassing load, so their hostile values still reach
+// `effective_capacity`, `overlay_size_for` and `bubble_alpha` directly.
 
 fn screen_val_gen() -> Gen<f32> {
     r#gen::constant_from(vec![0.0f32, 1.0, 100.0, 1536.0])
@@ -992,6 +991,86 @@ fn toml_config_load_accepts_hostile_numeric_literals(case: HostileTomlCase) {
         case.text,
         parsed.err()
     );
+    let cfg = parsed.unwrap();
+    prop_assert!(
+        cfg.opacity.is_finite() && (0.0..=1.0).contains(&cfg.opacity),
+        "loaded_opacity_finite_and_clamped opacity={} text={:?}",
+        cfg.opacity,
+        case.text
+    );
+    prop_assert!(
+        cfg.opacity_min.is_finite() && (0.0..=1.0).contains(&cfg.opacity_min),
+        "loaded_opacity_min_finite_and_clamped opacity_min={} text={:?}",
+        cfg.opacity_min,
+        case.text
+    );
+    prop_assert!(
+        cfg.opacity_falloff.is_finite() && cfg.opacity_falloff >= 0.0,
+        "loaded_opacity_falloff_finite_and_non_negative falloff={} text={:?}",
+        cfg.opacity_falloff,
+        case.text
+    );
+    prop_assert!(
+        cfg.font_size.is_finite() && cfg.font_size > 0.0,
+        "loaded_font_size_positive_finite font_size={} text={:?}",
+        cfg.font_size,
+        case.text
+    );
+    prop_assert!(
+        cfg.font_weight.is_finite() && cfg.font_weight > 0.0,
+        "loaded_font_weight_positive_finite font_weight={} text={:?}",
+        cfg.font_weight,
+        case.text
+    );
+    prop_assert!(
+        cfg.padding.is_finite() && cfg.padding >= 0.0,
+        "loaded_padding_finite_and_non_negative padding={} text={:?}",
+        cfg.padding,
+        case.text
+    );
+    prop_assert!(
+        cfg.gap.is_finite() && cfg.gap >= 0.0,
+        "loaded_gap_finite_and_non_negative gap={} text={:?}",
+        cfg.gap,
+        case.text
+    );
+    prop_assert!(
+        cfg.radius.is_finite() && cfg.radius >= 0.0,
+        "loaded_radius_finite_and_non_negative radius={} text={:?}",
+        cfg.radius,
+        case.text
+    );
+    prop_assert!(
+        cfg.free_float_velocity.is_finite() && cfg.free_float_velocity >= 0.0,
+        "loaded_free_float_velocity_finite_and_non_negative velocity={} text={:?}",
+        cfg.free_float_velocity,
+        case.text
+    );
+    prop_assert!(
+        cfg.width.is_none_or(|v| v.is_finite() && v > 0.0),
+        "loaded_width_unset_or_positive_finite width={:?} text={:?}",
+        cfg.width,
+        case.text
+    );
+    prop_assert!(
+        cfg.height.is_none_or(|v| v.is_finite() && v > 0.0),
+        "loaded_height_unset_or_positive_finite height={:?} text={:?}",
+        cfg.height,
+        case.text
+    );
+    prop_assert!(
+        cfg.min_bubble_width
+            .is_none_or(|v| v.is_finite() && v > 0.0),
+        "loaded_min_bubble_width_unset_or_positive_finite width={:?} text={:?}",
+        cfg.min_bubble_width,
+        case.text
+    );
+    prop_assert!(
+        cfg.spacing.is_none_or(|v| v.is_finite() && v >= 0.0),
+        "loaded_spacing_unset_or_non_negative_finite spacing={:?} text={:?}",
+        cfg.spacing,
+        case.text
+    );
 }
 
 #[derive(Clone, Debug, Arbitrary)]
@@ -1009,7 +1088,113 @@ fn hostile_toml_gen() -> Gen<String> {
         "opacity = nan\nopacity_min = nan\nopacity_falloff = nan\n".to_owned(),
         "width = inf\nheight = nan\n".to_owned(),
         "padding = inf\n".to_owned(),
+        "opacity = 2.0\nopacity_min = -1.0\nopacity_falloff = -3.0\n".to_owned(),
+        "font_weight = nan\nradius = -inf\ngap = inf\nfree_float_velocity = nan\n".to_owned(),
+        "spacing = -2.0\ngap = 9.0\nwidth = 0.0\nmin_bubble_width = inf\n".to_owned(),
     ])
+}
+
+fn config_from_toml(text: &str) -> Config {
+    toml::from_str(text).unwrap_or_else(|err| panic!("load {text:?}: {err}"))
+}
+
+#[test]
+fn toml_load_nonfinite_required_floats_fall_back_to_defaults() {
+    let cfg = config_from_toml(
+        "opacity = nan\nopacity_min = inf\nopacity_falloff = -inf\nfont_size = inf\n\
+         font_weight = nan\npadding = inf\ngap = nan\nradius = -inf\nfree_float_velocity = inf\n",
+    );
+    assert_eq!(cfg.opacity, 1.0);
+    assert_eq!(cfg.opacity_min, 0.25);
+    assert_eq!(cfg.opacity_falloff, 1.0);
+    assert_eq!(cfg.font_size, 20.0);
+    assert_eq!(cfg.font_weight, 600.0);
+    assert_eq!(cfg.padding, 10.0);
+    assert_eq!(cfg.gap, 6.0);
+    assert_eq!(cfg.radius, 8.0);
+    assert_eq!(cfg.free_float_velocity, 280.0);
+}
+
+#[test]
+fn toml_load_finite_out_of_range_required_floats_clamp_or_default() {
+    let cfg = config_from_toml(
+        "opacity = 2.0\nopacity_min = -0.5\nopacity_falloff = -2.0\nfont_size = -5.0\n\
+         font_weight = 0.0\npadding = -10.0\ngap = -10.0\nradius = -1.0\nfree_float_velocity = -280.0\n",
+    );
+    assert_eq!(cfg.opacity, 1.0, "opacity above 1 clamps to 1");
+    assert_eq!(cfg.opacity_min, 0.0, "opacity_min below 0 clamps to 0");
+    assert_eq!(
+        cfg.opacity_falloff, 0.0,
+        "opacity_falloff negative becomes 0"
+    );
+    assert_eq!(cfg.font_size, 20.0, "font_size negative becomes default");
+    assert_eq!(cfg.font_weight, 600.0, "font_weight zero becomes default");
+    assert_eq!(cfg.padding, 0.0, "padding negative becomes 0");
+    assert_eq!(cfg.gap, 0.0, "gap negative becomes 0");
+    assert_eq!(cfg.radius, 0.0, "radius negative becomes 0");
+    assert_eq!(
+        cfg.free_float_velocity, 0.0,
+        "free_float_velocity negative becomes 0"
+    );
+
+    let cfg = config_from_toml(
+        "opacity = -1.0\nopacity_min = 2.0\nfont_size = 0.0\nfont_weight = -5.0\n",
+    );
+    assert_eq!(cfg.opacity, 0.0, "opacity below 0 clamps to 0");
+    assert_eq!(cfg.opacity_min, 1.0, "opacity_min above 1 clamps to 1");
+    assert_eq!(cfg.font_size, 20.0, "font_size zero becomes default");
+    assert_eq!(
+        cfg.font_weight, 600.0,
+        "font_weight negative becomes default"
+    );
+}
+
+#[test]
+fn toml_load_nonpositive_or_nonfinite_optional_floats_become_unset() {
+    let cfg = config_from_toml(
+        "width = inf\nheight = nan\nmin_bubble_width = -5.0\ngap = 7.0\nspacing = -1.0\n",
+    );
+    assert_eq!(cfg.width, None, "width non-finite becomes unset");
+    assert_eq!(cfg.height, None, "height non-finite becomes unset");
+    assert_eq!(
+        cfg.min_bubble_width, None,
+        "min_bubble_width negative becomes unset"
+    );
+    assert_eq!(cfg.spacing, None, "spacing negative becomes unset");
+    assert_eq!(cfg.gap(), 7.0, "unset spacing falls back to gap");
+
+    let cfg =
+        config_from_toml("width = 0.0\nheight = -5.0\nmin_bubble_width = 0.0\nspacing = inf\n");
+    assert_eq!(cfg.width, None, "width zero becomes unset");
+    assert_eq!(cfg.height, None, "height negative becomes unset");
+    assert_eq!(
+        cfg.min_bubble_width, None,
+        "min_bubble_width zero becomes unset"
+    );
+    assert_eq!(cfg.spacing, None, "spacing non-finite becomes unset");
+}
+
+#[test]
+fn toml_load_valid_finite_floats_outside_gui_ranges_load_unchanged() {
+    let cfg = config_from_toml(
+        "opacity = 0.5\nopacity_min = 0.4\nopacity_falloff = 99.0\nfont_size = 100.0\n\
+         font_weight = 900.0\npadding = 100.0\ngap = 7.0\nradius = 0.0\nfree_float_velocity = 0.0\n\
+         width = 5000.0\nheight = 3000.0\nmin_bubble_width = 400.0\nspacing = 0.0\n",
+    );
+    assert_eq!(cfg.opacity, 0.5);
+    assert_eq!(cfg.opacity_min, 0.4);
+    assert_eq!(cfg.opacity_falloff, 99.0);
+    assert_eq!(cfg.font_size, 100.0);
+    assert_eq!(cfg.font_weight, 900.0);
+    assert_eq!(cfg.padding, 100.0);
+    assert_eq!(cfg.gap, 7.0);
+    assert_eq!(cfg.radius, 0.0);
+    assert_eq!(cfg.free_float_velocity, 0.0);
+    assert_eq!(cfg.width, Some(5000.0));
+    assert_eq!(cfg.height, Some(3000.0));
+    assert_eq!(cfg.min_bubble_width, Some(400.0));
+    assert_eq!(cfg.spacing, Some(0.0), "spacing zero stays set");
+    assert_eq!(cfg.gap(), 0.0, "set spacing of zero wins over gap");
 }
 
 #[tear_pbt::test(runs = 200, seed = 502)]
@@ -1541,7 +1726,14 @@ fn preset_save_load_roundtrips_or_rejects_cleanly_and_never_escapes_presets_dir(
     let root = unique_preset_root("roundtrip");
     let (dir, before) = plant_preset_sentinels(&root);
     let cfg = preset_config_of(&case);
-    let cfg_value = toml::Value::try_from(&cfg).expect("serialize preset config");
+    // Preset load goes through `From<ConfigWire>`: finite negative gap -> 0, non-finite -> 6.0.
+    let mut expected = cfg.clone();
+    expected.gap = if expected.gap.is_finite() {
+        expected.gap.max(0.0)
+    } else {
+        6.0
+    };
+    let cfg_value = toml::Value::try_from(&expected).expect("serialize preset config");
     let save_ok = save_user_preset_in(&dir, &case.name, &cfg).is_ok();
     let loaded = load_user_preset_in(&dir, &case.name).ok();
     let values_equal = loaded
@@ -1566,7 +1758,7 @@ fn preset_save_load_roundtrips_or_rejects_cleanly_and_never_escapes_presets_dir(
         );
         prop_assert!(
             values_equal,
-            "saved_preset_roundtrips_to_equal_config name={:?} case={case:?}",
+            "saved_preset_roundtrips_to_sanitized_config name={:?} case={case:?}",
             case.name
         );
         prop_assert!(
