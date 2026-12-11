@@ -44,6 +44,25 @@ Optional numeric keys also accept `unset`.
 - `workspace_mode` controls where the overlay is visible: `all` (default) always shows it; `follow_current` shows it only on the workspace that was active when the client started; `specific` shows it only on `workspace_id`. The client polls `hyprctl activeworkspace -j` and shows or hides the overlay; it never sends Hyprland dispatch commands. `workspace_id` accepts negative ids for special workspaces.
 - `colors` holds the bubble palette as `#rrggbbaa` strings. The defaults are OpenCode theme tokens. `colors.background` is parsed but not painted: the overlay root stays transparent so the desktop shows through and clicks pass through.
 
+### Numeric values
+
+Load sanitizes out-of-range numeric values per field; the file still loads. Omitted keys keep their defaults. Values inside the valid range below load unchanged even when outside settings-window ranges; `opacity` and `opacity_min` clamp to `0..1`, and other invalid finite values follow the table.
+
+| Key(s) | Valid range | Invalid value outcome |
+| --- | --- | --- |
+| `opacity` | finite, clamped to `0..1` | non-finite → `1.0` |
+| `opacity_min` | finite, clamped to `0..1` | non-finite → `0.25` |
+| `opacity_falloff` | finite `>= 0`, no upper bound | finite negative → `0`; non-finite → `1.0` |
+| `font_size` | finite `> 0` | `<= 0` or non-finite → `20.0` |
+| `font_weight` | finite `> 0` | `<= 0` or non-finite → `600.0` |
+| `padding` | finite `>= 0` | finite negative → `0`; non-finite → `10.0` |
+| `gap` | finite `>= 0` | finite negative → `0`; non-finite → `6.0` |
+| `radius` | finite `>= 0` | finite negative → `0`; non-finite → `8.0` |
+| `free_float_velocity` | finite `>= 0` | finite negative → `0`; non-finite → `280.0` |
+| `spacing` | finite `>= 0`, or unset | negative or non-finite → unset (uses `gap`) |
+| `width`, `height`, `min_bubble_width` | finite `> 0`, or unset | `<= 0` or non-finite → unset |
+| `max_keys`, `key_lifetime_ms`, `chord_hold_ms`, `separation_gap_ms`, `separation_size`, `opacity_fade_ms`, `workspace_id` | no load-time range | unchanged; negative values for unsigned keys fail TOML parsing, as before |
+
 ## Chords
 
 `combine_chords` is `false` by default, which keeps one bubble per key press. With `true`, overlapping key presses share one bubble joined with `+` in press order: hold Shift, then S, and the bubble shows `Shift+S`. It appears on the first press and grows on each later press; releases emit nothing and the whole chord expires together. Labels follow `descriptive_key_names`. With `translate_shifted_keys = true`, a held Shift is omitted from the label and each key shows the symbol it types (`Shift+4` shows `$`, `Shift+KeyA` shows `A`); without Shift the label is unchanged. With `lowercase_unshifted_letters = true`, a letter with no Shift held shows lowercase (`a`) and shows uppercase when Shift is held (`Shift+A`). Both options affect chord labels only. Chords are a merge toggle, not a separation boundary, so they work with any `separation_*` setting.

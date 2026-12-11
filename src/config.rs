@@ -282,6 +282,32 @@ struct ConfigWire {
     colors: Option<Colors>,
 }
 
+fn clamped_unit_or(value: Option<f32>, fallback: f32) -> f32 {
+    value
+        .filter(|v| v.is_finite())
+        .map_or(fallback, |v| v.clamp(0.0, 1.0))
+}
+
+fn non_negative_or(value: Option<f32>, fallback: f32) -> f32 {
+    value
+        .filter(|v| v.is_finite())
+        .map_or(fallback, |v| v.max(0.0))
+}
+
+fn positive_or(value: Option<f32>, fallback: f32) -> f32 {
+    value
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .unwrap_or(fallback)
+}
+
+fn positive_optional(value: Option<f32>) -> Option<f32> {
+    value.filter(|v| v.is_finite() && *v > 0.0)
+}
+
+fn non_negative_optional(value: Option<f32>) -> Option<f32> {
+    value.filter(|v| v.is_finite() && *v >= 0.0)
+}
+
 impl From<ConfigWire> for Config {
     fn from(wire: ConfigWire) -> Self {
         let defaults = Self::default();
@@ -290,24 +316,24 @@ impl From<ConfigWire> for Config {
             .map_or((false, false, false, false), SeparationAlias::toggles);
         Self {
             anchor: wire.anchor.unwrap_or(defaults.anchor),
-            min_bubble_width: wire.min_bubble_width.or(defaults.min_bubble_width),
-            opacity: wire.opacity.unwrap_or(defaults.opacity),
+            min_bubble_width: positive_optional(wire.min_bubble_width),
+            opacity: clamped_unit_or(wire.opacity, defaults.opacity),
             key_orientation: wire.key_orientation.unwrap_or(defaults.key_orientation),
             opacity_mode: wire.opacity_mode.unwrap_or(defaults.opacity_mode),
-            opacity_min: wire.opacity_min.unwrap_or(defaults.opacity_min),
-            opacity_falloff: wire.opacity_falloff.unwrap_or(defaults.opacity_falloff),
+            opacity_min: clamped_unit_or(wire.opacity_min, defaults.opacity_min),
+            opacity_falloff: non_negative_or(wire.opacity_falloff, defaults.opacity_falloff),
             opacity_fade_ms: wire.opacity_fade_ms.unwrap_or(defaults.opacity_fade_ms),
-            width: wire.width.unwrap_or(defaults.width),
-            height: wire.height.unwrap_or(defaults.height),
+            width: positive_optional(wire.width.unwrap_or(defaults.width)),
+            height: positive_optional(wire.height.unwrap_or(defaults.height)),
             max_keys: wire.max_keys.unwrap_or(defaults.max_keys),
             key_lifetime_ms: wire.key_lifetime_ms.unwrap_or(defaults.key_lifetime_ms),
-            font_size: wire.font_size.unwrap_or(defaults.font_size),
-            font_weight: wire.font_weight.unwrap_or(defaults.font_weight),
+            font_size: positive_or(wire.font_size, defaults.font_size),
+            font_weight: positive_or(wire.font_weight, defaults.font_weight),
             font_family: wire.font_family.unwrap_or(defaults.font_family),
-            padding: wire.padding.unwrap_or(defaults.padding),
-            gap: wire.gap.unwrap_or(defaults.gap),
-            spacing: wire.spacing.unwrap_or(defaults.spacing),
-            radius: wire.radius.unwrap_or(defaults.radius),
+            padding: non_negative_or(wire.padding, defaults.padding),
+            gap: non_negative_or(wire.gap, defaults.gap),
+            spacing: non_negative_optional(wire.spacing.unwrap_or(defaults.spacing)),
+            radius: non_negative_or(wire.radius, defaults.radius),
             text_align: wire.text_align.unwrap_or(defaults.text_align),
             show_modifiers: wire.show_modifiers.unwrap_or(defaults.show_modifiers),
             color_modifiers: wire.color_modifiers.unwrap_or(defaults.color_modifiers),
@@ -346,9 +372,10 @@ impl From<ConfigWire> for Config {
                 .simulation_reset_on_update
                 .unwrap_or(defaults.simulation_reset_on_update),
             motion: wire.motion.unwrap_or(defaults.motion),
-            free_float_velocity: wire
-                .free_float_velocity
-                .unwrap_or(defaults.free_float_velocity),
+            free_float_velocity: non_negative_or(
+                wire.free_float_velocity,
+                defaults.free_float_velocity,
+            ),
             free_float_direction: wire
                 .free_float_direction
                 .unwrap_or(defaults.free_float_direction),
@@ -1509,6 +1536,10 @@ mod tests {
     }
 
     fn sample(spec: &KeySpec) -> &'static str {
+        // 1.5 would clamp to 1.0 on load.
+        if matches!(spec.name, "opacity" | "opacity_min") {
+            return "0.5";
+        }
         match spec.kind {
             KeyKind::Bool => "true",
             KeyKind::Int => "12",
@@ -1589,6 +1620,31 @@ mod tests {
             config.max_keys, 8,
             "a rejected value must not change the config"
         );
+    }
+
+    #[test]
+    fn set_key_sanitizes_finite_values_and_rejects_nonfinite() {
+        let mut config = Config::default();
+        config.set_key("font_size", "30").unwrap();
+        config.set_key("opacity", "0.5").unwrap();
+        config.set_key("width", "100").unwrap();
+        assert_eq!(config.width, Some(100.0), "seeded width");
+        assert!(
+            config.set_key("font_size", "inf").is_err(),
+            "font_size inf is rejected like other non-finite input"
+        );
+        assert_eq!(
+            config.font_size, 30.0,
+            "a rejected value must not change the config"
+        );
+        config.set_key("font_size", "-5").unwrap();
+        assert_eq!(config.font_size, 20.0, "font_size -5 becomes the default");
+        config.set_key("opacity", "2").unwrap();
+        assert_eq!(config.opacity, 1.0, "opacity 2 clamps to 1");
+        config.set_key("padding", "-5").unwrap();
+        assert_eq!(config.padding, 0.0, "padding -5 becomes 0");
+        config.set_key("width", "-5").unwrap();
+        assert_eq!(config.width, None, "width -5 becomes unset");
     }
 
     #[test]
