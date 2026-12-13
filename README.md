@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/hyprstroke.svg" alt="hyprstroke logo" width="128" />
+<img src="assets/icon.svg" alt="hyprstroke logo" width="128" />
 
 # hyprstroke
 
