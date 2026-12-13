@@ -31,7 +31,7 @@ pub const MANIFEST_VERSION: u32 = 1;
 
 const UNIT_TEMPLATE: &str = include_str!("../hyprstroked.service");
 const CONFIG_EXAMPLE: &str = include_str!("../config.example.toml");
-const ICON: &str = include_str!("../assets/hyprstroke.svg");
+const ICON: &str = include_str!("../assets/icon.svg");
 
 pub const HELP: &str = "\
 usage: hyprstroke install [OPTIONS]
