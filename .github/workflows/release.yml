@@ -1,23 +1,29 @@
 name: Release
 
 on:
-  push:
-    branches:
-      - release
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version bump'
+        required: true
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
 
 permissions:
   contents: write
-  pull-requests: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  pull-requests: write
 
 jobs:
   release:
     name: Release
+    if: ${{ github.ref == 'refs/heads/main' }}
     uses: ./.github/workflows/_release.yml
     with:
+      bump: ${{ inputs.bump }}
       binary-name: hyprstroke
       platforms: linux
       build-binaries: true
