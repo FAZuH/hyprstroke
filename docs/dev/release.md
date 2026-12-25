@@ -137,7 +137,6 @@ repository without the list is unaffected, so migration is gradual.
 # .github/version-files
 compose.yaml
 README.md
-fixtures/version.sh
 src/version.ts
 ```
 
