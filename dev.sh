@@ -2,7 +2,7 @@
 
 # Development helper script
 # Usage: ./dev.sh [command1] [command2] ...
-#   commands: format | lint | test | docs | all | help
+#   commands: format | lint | test | ci | docs | all | help
 #   plus any commands provided by modules (scripts/dev-*.sh, dev/*.sh, dev-*.sh)
 #   Multiple commands can be specified and will execute left to right
 
@@ -73,6 +73,15 @@ cmd_test() {
     scs "Tests completed"
 }
 dev_desc test "Run tests with \"cargo test --workspace --all-targets --all-features\""
+
+cmd_ci() {
+    inf "Running CI checks..."
+    cargo +nightly fmt --all -- --check
+    cargo clippy --workspace --all-targets --all-features --no-deps -- -D warnings
+    cargo test --workspace --all-targets --all-features --no-fail-fast
+    scs "CI checks completed"
+}
+dev_desc ci "Run the same checks as CI"
 
 cmd_docs() {
     inf "Compiling Mermaid diagrams..."
@@ -174,6 +183,7 @@ Examples:
   ./dev.sh format                  # Format code
   ./dev.sh lint                    # Run linter
   ./dev.sh test                    # Run tests
+  ./dev.sh ci                      # Run the same checks as CI
   ./dev.sh docs                    # Compile Mermaid diagrams
   ./dev.sh format lint             # Format then lint
   ./dev.sh all                     # Run format, lint, and test
